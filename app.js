@@ -2,7 +2,7 @@ const API="https://world.openfoodfacts.org/",CHAMPS="code,product_name,product_n
 const $=s=>document.querySelector(s);
 function el(t,a={},...e){const n=document.createElement(t);for(const[k,v]of Object.entries(a))k==="class"?n.className=v:k.startsWith("on")?n.addEventListener(k.slice(2),v):n.setAttribute(k,v);n.append(...e.filter(x=>x!=null));return n}
 const nb=x=>x.toLocaleString("fr-FR",{maximumFractionDigits:1});
-const texte=x=>Array.isArray(x)?x.join(", "):typeof x==="string"?x:x&&typeof x==="object"?texte(x.fr||x.main||Object.values(x)[0]):"";
+const texte=x=>Array.isArray(x)?x.map(v=>String(v).replace(/^xx:/,"")).join(", "):typeof x==="string"?x:x&&typeof x==="object"?texte(x.fr||x.main||Object.values(x)[0]):"";
 const nomDe=p=>texte(p.product_name_fr)||texte(p.product_name)||"Produit sans nom";
 const photoSure=u=>/^https:\/\/images\.openfoodfacts\.(org|net)\//.test(u||"")?u:"";
 function message(t,info){const m=$("#message");m.hidden=!t;m.textContent=t||"";m.classList.toggle("info",!!info);if(t)scrollTo(0,0)}
