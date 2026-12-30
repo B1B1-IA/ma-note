@@ -52,7 +52,7 @@ async function moteurRecherche(q,options){
   return r.hits;
 }
 // Le moteur de recherche range les mêmes données sous d'autres noms que la fiche produit.
-const convertir=(q,p)=>({...q,code:String(q.code),product_name:nomDe(q)==="Produit sans nom"?"":nomDe(q),brands:texte(q.brands),additives_tags:q.additives_tags||q.additives||[],labels_tags:q.labels_tags||q.labels||[],
+const convertir=(q,p)=>({...q,code:String(q.code),product_name:nomDe(q)==="Produit sans nom"?"":nomDe(q),brands:texte(q.brands),ingredients_text:texte(q.ingredients_text),additives_tags:q.additives_tags||q.additives||[],labels_tags:q.labels_tags||q.labels||[],
   nutriscore:q.nutriscore||{"2023":{score:q.nutriscore_score,grade:q.nutriscore_grade,data:{...p.nutriscore?.["2023"]?.data,...q.nutriscore_data,components:{}}}}});
 // Les plus scannés d'abord, mais ceux dont le nom contient tous les mots passent devant.
 const simple=t=>t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");

@@ -89,10 +89,18 @@ function criteres(p){
   }
   const nova=+p.nova_group;
   if(nova>=1&&nova<=4){const pt=[20,16,10,0][nova-1];
-    c.transformation={points:pt,lignes:pt<20?[{nom:["","Ingrédient culinaire","Aliment transformé","Aliment ultra-transformé"][nova-1],perte:20-pt,raison:`Groupe Nova ${nova} sur 4`}]:[],note:pt===20?"Peu ou pas transformé":""}}
+    if(nova===4&&lecithineSeule(p))c.transformation={points:10,lignes:[{nom:"Ultra-transformé par la lécithine seule",perte:10,raison:"Groupe Nova 4 sur 4, mais cet émulsifiant (E322) est le seul indice. L'EFSA ne lui trouve pas de risque : perte réduite de moitié."}],note:""};
+    else c.transformation={points:pt,lignes:pt<20?[{nom:["","Ingrédient culinaire","Aliment transformé","Aliment ultra-transformé"][nova-1],perte:20-pt,raison:`Groupe Nova ${nova} sur 4`}]:[],note:pt===20?"Peu ou pas transformé":""}}
   const bio=(p.labels_tags||[]).includes("en:organic");
   c.bio={points:bio?5:0,lignes:bio?[]:[{nom:"Pas de label bio connu",perte:5,raison:""}],note:bio?"Label bio":""};
   return c;
+}
+// Vrai si la lécithine est le seul indice d'ultra-transformation. Open Food Facts oublie parfois les arômes
+// (la vanilline du Nutella, par exemple) : on relit donc la liste d'ingrédients. Au moindre doute, la perte reste entière.
+const INDICES=/arom|flavou?r|sabor|smaak|aroom|vanil+in|sirop|syrup|sirup|jarabe|sciroppo|maltodextr|dextros|fructos|glucos|lactos|inverti|invert |isola|protein|casein|serum|petit-lait|whey|suero|molke|gluten|hydro[gl]|modifi|fibr|edulcor|sweetener|separe[es]* mecaniquement/;
+function lecithineSeule(p){
+  const a=(p.additives_tags||[]).map(codeAdditif).filter(Boolean),t=typeof p.ingredients_text==="string"?p.ingredients_text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""):"";
+  return a.length>0&&a.every(x=>x===322)&&/lecit|lezit/.test(t)&&!INDICES.test(t);
 }
 function noter(p,reg={},strict=false){
   const c=criteres(p);if(!c)return null;
