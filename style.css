@@ -140,3 +140,6 @@ nav a[aria-current] svg{background:var(--etiquette)}
 .attente{animation:attente 1.2s ease-in-out infinite alternate}
 @keyframes attente{from{background:#f4f7fa}to{background:#d9e1ea}}
 @media(prefers-reduced-motion:reduce){.attente,.aiguille{animation:none}.case input,.case input::after{transition:none}}
+.niveau{display:table;margin:0 0 4px;padding:2px 9px;border-radius:7px;background:var(--teinte);color:var(--ton);font-size:.82rem;font-weight:700}
+#additifs .ticket td:last-child{text-align:left;white-space:normal;padding-left:0;font-weight:600}
+.niveau.p-0{--teinte:#eef2f6}

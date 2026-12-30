@@ -5,12 +5,40 @@ const NOMS={nutrition:"Nutrition",additifs:"Additifs et édulcorants",transforma
 const ECHELLES={aliment:[[-17,50],[0,43],[2,37],[10,25],[18,12],[40,0]],boisson:[[-10,43],[2,37],[6,25],[9,12],[20,0]],gras:[[-17,50],[-6,43],[2,37],[10,25],[18,12],[40,0]]};
 const COMPOSANTS={energy:"Énergie",energy_from_saturated_fat:"Énergie des graisses saturées",sugars:"Sucres",saturated_fat:"Acides gras saturés",saturated_fat_ratio:"Part de graisses saturées",salt:"Sel",non_nutritive_sweeteners:"Édulcorants (boisson)"};
 const suite=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+// Classement des additifs. Élevé : risque reconnu par une agence officielle, ou retrait en Europe. Modéré : dose sûre parfois dépassée,
+// ou mise en garde officielle. Limité : signaux à confirmer. Les points sont un choix de l'auteur.
+const NIVEAUX={
+ eleve:{nom:"Risque élevé",perte:25,palier:1,regle:"25 points en moins et note limitée à 49"},
+ modere:{nom:"Risque modéré",perte:10,palier:2,regle:"10 points en moins par famille"},
+ limite:{nom:"Risque limité",perte:3,palier:3,regle:"3 points en moins par famille"},
+ sur:{nom:"Sans risque connu",perte:0,palier:4,regle:"aucun point en moins"},
+ inconnu:{nom:"Non classé",perte:0,palier:0,regle:"aucun point en moins, faute d'avis trouvé"}};
+const PLAFOND_ELEVE=49;
 const GROUPES=[
- {nom:"Nitrites et nitrates",codes:suite(249,252),perte:15,raison:"L'Anses confirme une association avec le cancer colorectal (2022)."},
- {nom:"Phosphates",codes:[...suite(338,341),343,...suite(450,452)],perte:10,raison:"L'EFSA estime que l'apport total peut dépasser le niveau sûr (2019)."},
- {nom:"Glutamates",codes:suite(620,625),perte:10,raison:"L'EFSA estime que l'apport peut dépasser le niveau sûr (2017)."},
- {nom:"Sulfites",codes:suite(220,228),perte:10,raison:"L'EFSA signale un risque possible chez les gros consommateurs (2022)."},
- {nom:"Édulcorants intenses",codes:[950,951,952,954,955,957,959,960,961,962,969],perte:10,edulcorant:true,raison:"L'OMS les déconseille pour contrôler son poids (2023)."}];
+ {niveau:"eleve",nom:"Nitrites et nitrates",codes:suite(249,252),raison:"L'Anses confirme une association avec le cancer colorectal (2022)."},
+ {niveau:"eleve",nom:"Dioxyde de titane",codes:[171],raison:"L'EFSA ne le considère plus comme sûr (2021). Interdit dans les aliments en Europe."},
+ {niveau:"eleve",nom:"Additifs retirés en Europe",codes:[128,154,216,217,240,924],raison:"Ils ne sont plus autorisés dans les aliments en Europe."},
+ {niveau:"modere",nom:"Phosphates",codes:[...suite(338,341),343,...suite(450,452)],raison:"L'EFSA estime que l'apport total peut dépasser le niveau sûr (2019)."},
+ {niveau:"modere",nom:"Glutamates",codes:suite(620,625),raison:"L'EFSA estime que l'apport peut dépasser le niveau sûr (2017)."},
+ {niveau:"modere",nom:"Sulfites",codes:suite(220,228),raison:"L'EFSA signale un risque possible chez les gros consommateurs (2022)."},
+ {niveau:"modere",nom:"Édulcorants intenses",codes:[950,951,952,954,955,957,959,960,961,962,969],edulcorant:true,raison:"L'OMS les déconseille pour contrôler son poids (2023)."},
+ {niveau:"modere",nom:"Colorants avec avertissement",codes:[102,104,110,122,124,129],raison:"Mention obligatoire en Europe : effets possibles sur l'activité et l'attention des enfants."},
+ {niveau:"modere",nom:"Carraghénanes",codes:[407],raison:"Dose sûre parfois dépassée selon l'EFSA, et association avec le cancer dans la cohorte NutriNet-Santé (2024)."},
+ {niveau:"modere",nom:"Benzoates",codes:suite(210,213),raison:"L'EFSA estime que des enfants peuvent dépasser la dose sûre (2016)."},
+ {niveau:"modere",nom:"BHA",codes:[320],raison:"Classé cancérogène possible par le CIRC."},
+ {niveau:"modere",nom:"Émulsifiants et colorant à dose dépassée",codes:[155,459,473,481,482,...suite(491,495)],raison:"L'EFSA estime que certains consommateurs dépassent la dose sûre."},
+ {niveau:"limite",nom:"Mono- et diglycérides d'acides gras",codes:[471,472],raison:"Associés au cancer dans la cohorte NutriNet-Santé (2024). À confirmer."},
+ {niveau:"limite",nom:"Celluloses",codes:suite(460,469),raison:"Associées aux maladies cardiovasculaires dans la cohorte NutriNet-Santé (2023). À confirmer."},
+ {niveau:"limite",nom:"Gommes guar, arabique et xanthane",codes:[412,414,415],raison:"Associées au diabète de type 2 dans la cohorte NutriNet-Santé (2024). À confirmer."},
+ {niveau:"limite",nom:"Sorbates",codes:[200,202,203],raison:"Associés au cancer et au diabète de type 2 dans la cohorte NutriNet-Santé (2026). À confirmer."},
+ {niveau:"limite",nom:"Acétates, propionates et érythorbates",codes:[...suite(261,263),...suite(280,283),315,316],raison:"Plusieurs sont associés au cancer ou au diabète de type 2 dans la cohorte NutriNet-Santé (2026). À confirmer."},
+ {niveau:"limite",nom:"Colorants caramel",codes:[150],raison:"Caramel ordinaire associé au diabète de type 2 et au cancer dans la cohorte NutriNet-Santé (2026). À confirmer."},
+ {niveau:"limite",nom:"Polyols",codes:[420,421,953,...suite(964,968)],raison:"Effet laxatif en cas d'excès : mention obligatoire en Europe au-delà de 10 % du produit."},
+ {niveau:"limite",nom:"Polysorbates",codes:suite(432,436),raison:"L'EFSA signale un dépassement possible de la dose sûre chez certains jeunes enfants (2015)."},
+ {niveau:"limite",nom:"Colorants de synthèse à surveiller",codes:[123,127,131,133,142],raison:"Marge de sécurité plus faible chez les gros consommateurs, ou restrictions d'usage."},
+ {niveau:"limite",nom:"Composés d'aluminium",codes:[173,...suite(520,523),541,...suite(554,559)],raison:"L'EFSA estime qu'une partie des Européens dépasse la dose sûre d'aluminium (2008)."},
+ {niveau:"limite",nom:"Antioxydants de synthèse et parabènes",codes:[214,215,218,219,310,311,312,319,321],raison:"Marge de sécurité faible chez les gros consommateurs, ou données insuffisantes."},
+ {niveau:"sur",nom:"Additifs sans souci identifié",codes:[100,101,120,132,140,141,151,...suite(160,163),170,172,174,175,234,235,260,270,290,296,297,...suite(300,309),322,...suite(325,337),350,351,352,353,354,355,363,380,392,...suite(400,406),410,413,416,417,418,422,425,440,442,444,470,474,475,476,...suite(500,504),...suite(507,511),...suite(514,517),...suite(524,530),535,536,538,551,552,553,570,...suite(574,579),585,...suite(626,635),640,...suite(900,905),914,...suite(938,942),948,...suite(1100,1105),...suite(1200,1205),...suite(1400,1452),1505,1518,1519,1520],raison:"Autorisés en Europe, sans risque reconnu aux doses autorisées."}];
 const EDULCORANTS=GROUPES.find(g=>g.edulcorant).codes;
 function interpole(e,x){if(x<=e[0][0])return e[0][1];for(let i=1;i<e.length;i++)if(x<=e[i][0]){const[a,b]=e[i-1],[c,d]=e[i];return b+(d-b)*(x-a)/(c-a)}return e.at(-1)[1]}
 function repartir(total,parts){const s=parts.reduce((a,b)=>a+b,0);if(!s)return parts.map(()=>0);const r=parts.map(p=>total*p/s),e=r.map(Math.floor);let reste=total-e.reduce((a,b)=>a+b,0);r.map((v,i)=>[v-e[i],i]).sort((a,b)=>b[0]-a[0]).slice(0,reste).forEach(([,i])=>e[i]++);return e}
@@ -102,10 +130,10 @@ function criteres(p){
   if(p.ingredients_text||p.additives_tags?.length){
     const codes=[...new Set((p.additives_tags||[]).map(codeAdditif).filter(Boolean))],vus=new Set(),l=[];
     for(const g of GROUPES){const t=codes.filter(x=>g.codes.includes(x));if(!t.length)continue;t.forEach(x=>vus.add(x));
-      const deja=g.edulcorant&&boisson;l.push({nom:`${g.nom} (${t.map(x=>"E"+x).join(", ")})`,perte:deja?0:g.perte,raison:deja?"Déjà compté dans la nutrition pour une boisson.":g.raison})}
+      const deja=g.edulcorant&&boisson;l.push({nom:`${g.nom} (${t.map(x=>"E"+x).join(", ")})`,niveau:g.niveau,perte:deja?0:NIVEAUX[g.niveau].perte,raison:deja?"Déjà compté dans la nutrition pour une boisson.":g.raison})}
     const autres=codes.filter(x=>!vus.has(x));
-    if(autres.length)l.push({nom:`Autres additifs (${autres.map(x=>"E"+x).join(", ")})`,perte:0,raison:"Pas encore classés dans ce barème."});
-    let libre=25;for(const x of l){x.perte=Math.min(x.perte,libre);libre-=x.perte}
+    if(autres.length)l.push({nom:`Autres additifs (${autres.map(x=>"E"+x).join(", ")})`,niveau:"inconnu",perte:0,raison:"Pas d'avis trouvé : non classé pour l'instant."});
+    let libre=25;for(const x of l){if(x.perte&&!libre)x.raison+=" Les 25 points de ce critère sont déjà perdus.";x.perte=Math.min(x.perte,libre);libre-=x.perte}
     c.additifs={points:libre,lignes:l,note:codes.length?"":"Aucun additif déclaré"};
   }
   const nova=+p.nova_group;
@@ -129,12 +157,14 @@ function noter(p,reg={},strict=false){
   const cles=Object.keys(POIDS).filter(k=>c[k]&&mult(k)>0);
   const s=cles.reduce((t,k)=>t+POIDS[k]*mult(k),0);
   const blocs=cles.map(k=>{const f=100*mult(k)/s;return{cle:k,max:POIDS[k]*f,points:c[k].points*f,note:c[k].note,lignes:c[k].lignes.map(l=>({...l,perte:l.perte*f}))}});
+  // Un additif à risque élevé limite toute la note, sauf si le critère additifs est ignoré.
+  const eleve=c.additifs?.lignes.some(l=>l.niveau==="eleve")&&mult("additifs")>0,max=eleve?PLAFOND_ELEVE:strict&&+p.nova_group===4?59:100;
   let brut=blocs.reduce((t,b)=>t+b.points,0),plafond=0;
-  if(strict&&+p.nova_group===4&&brut>59){plafond=brut-59;brut=59}
+  if(brut>max){plafond=brut-max;brut=max}
   // Fourchette : critères inconnus à zéro point, puis au maximum.
   const partielle=Object.keys(POIDS).filter(k=>!c[k]&&mult(k)>0),x=partielle.reduce((t,k)=>t+POIDS[k]*mult(k),0),bas=100*cles.reduce((t,k)=>t+c[k].points*mult(k),0)/(s+x);
-  const plage=[bas,bas+100*x/(s+x)].map(n=>Math.round(strict&&+p.nova_group===4?Math.min(n,59):n));
-  return{note:Math.round(brut),estime:nutriscoreDe(p).estime,blocs,plafond,partielle,plage};
+  const plage=[bas,bas+100*x/(s+x)].map(n=>Math.round(Math.min(n,max)));
+  return{note:Math.round(brut),estime:nutriscoreDe(p).estime,blocs,plafond,max,eleve,partielle,plage};
 }
 function controler(p,maintenant=Date.now()){
   const n=p.nutriments||{},v=k=>typeof n[k+"_100g"]==="number"?n[k+"_100g"]:null,r=[];

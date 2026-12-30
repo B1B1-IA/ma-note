@@ -146,8 +146,8 @@ function afficher(){
   const r=detail==="base"?base:mien,corps=r.blocs.map(b=>el("details",{class:"critere",...(ouverts.has(b.cle)?{open:""}:{}),ontoggle:e=>e.target.open?ouverts.add(b.cle):ouverts.delete(b.cle)},
     el("summary",{},el("span",{class:"haut"},el("span",{},NOMS[b.cle]),el("span",{},`${nb(b.points)} / ${nb(b.max)}`)),jauge(b.points,b.max)),
     b.note?el("p",{class:"doux"},b.note):null,
-    b.lignes.length?el("table",{class:"ticket"},el("tbody",{},...b.lignes.map(l=>el("tr",{},el("td",{},l.nom,l.raison?el("small",{},l.raison):null),el("td",{class:l.perte?"moins":"zero"},l.perte?`−${nb(l.perte)}`:"0"))))):null));
-  if(r.plafond)corps.push(el("p",{class:"total"},el("span",{},"Mode strict, plafond de 59"),el("span",{class:"moins"},`−${nb(r.plafond)}`)));
+    b.lignes.length?el("table",{class:"ticket"},el("tbody",{},...b.lignes.map(l=>el("tr",{},el("td",{},l.niveau?el("span",{class:"niveau p-"+NIVEAUX[l.niveau].palier},NIVEAUX[l.niveau].nom):null,l.nom,l.raison?el("small",{},l.raison):null),el("td",{class:l.perte?"moins":"zero"},l.perte?`−${nb(l.perte)}`:"0"))))):null));
+  if(r.plafond)corps.push(el("p",{class:"total"},el("span",{},r.eleve?`Additif à risque élevé : note limitée à ${r.max}`:`Mode strict : note limitée à ${r.max}`),el("span",{class:"moins"},`−${nb(r.plafond)}`)));
   corps.push(el("p",{class:"total"},el("span",{},"Note, arrondie"),el("span",{},`${r.note} / 100`)));
   // Le choix commande le cadran et le détail ; les deux notes restent toujours visibles.
   const onglet=(k,t,x)=>el("button",{"aria-pressed":String(detail===k),onclick:()=>{detail=k;courant.t0=performance.now();afficher()}},t,el("b",{},(approx(x)?"≈":"")+x.note));
@@ -232,6 +232,9 @@ $("#saisie").onsubmit=e=>{e.preventDefault();const c=$("#code").value.replace(/\
 const garder=()=>{detail="mien";ecrireMem("reglages",{reg,strict})};
 for(const k in reg)$("#reglages").append(el("fieldset",{},el("legend",{},NOMS[k]),el("div",{class:"choix"},...(k==="nutrition"?[1,2]:[0,1,2]).map(i=>el("label",{},el("input",{type:"radio",name:"r-"+k,value:i,onchange:()=>{reg[k]=i;garder()}}),el("span",{},["Ignorer","Normal","Important"][i]))))));
 const montrerReglages=()=>{for(const k in reg)$(`[name=r-${k}][value="${reg[k]}"]`).checked=true;$("#strict").checked=strict};montrerReglages();$("#strict").onchange=e=>{strict=e.target.checked;garder()};
+
+$("#additifs").append(...Object.entries(NIVEAUX).filter(([k])=>k!=="inconnu").map(([k,n])=>el("details",{class:"critere"},el("summary",{},el("span",{class:"niveau p-"+n.palier},n.nom),el("span",{class:"doux"},n.regle[0].toUpperCase()+n.regle.slice(1))),
+  el("table",{class:"ticket"},el("tbody",{},...GROUPES.filter(g=>g.niveau===k).map(g=>el("tr",{},el("td",{},g.nom,el("small",{},g.codes.map(c=>"E"+c).join(", ")),el("small",{},g.raison)))))))));
 
 /* ---- Navigation ---- */
 let annonce="",vueAvant="";const positions={};history.scrollRestoration="manual";
