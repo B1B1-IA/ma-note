@@ -47,3 +47,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 zxing_reader.wasm contient zxing-cpp, sous licence Apache 2.0 : https://github.com/zxing-cpp/zxing-cpp
+
+
+Données officielles
+ciqual.json : Anses. 2025. Table de composition nutritionnelle des aliments Ciqual, https://ciqual.anses.fr/
+Correspondance entre rayons et aliments : Open Food Facts, licence ODbL. Le fichier ciqual.json est publié sous la même licence.
+Rappels de produits : RappelConso, DGCCRF, https://data.economie.gouv.fr/

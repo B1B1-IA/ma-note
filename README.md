@@ -23,6 +23,7 @@ Installer l'application avant de scanner : sur iPhone, l'historique de Safari et
 
 - `bareme.js` : poids, points et groupes d'additifs.
 - `app.js` : scanner, recherche, historique et affichage.
+- `ciqual.json` : moyennes officielles Anses (Ciqual 2025).
 - `style.css` : apparence.
 
 Pour publier une modification, déposer de nouveau le fichier changé avec « Upload files ».

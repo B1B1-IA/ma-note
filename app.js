@@ -9,12 +9,21 @@ function message(t,info){const m=$("#message");m.hidden=!t;m.textContent=t||"";m
 
 /* ---- Mémoire du téléphone ---- */
 const lireMem=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
-const ecrireMem=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+// Double sauvegarde : mémoire simple du navigateur, plus une base locale écrite aussitôt sur le disque.
+const coffre=new Promise((ok,non)=>{const r=indexedDB.open("ma-note",1);r.onupgradeneeded=()=>r.result.createObjectStore("mem");r.onsuccess=()=>ok(r.result);r.onerror=()=>non(r.error)}).catch(()=>null);
+const acces=(mode,f)=>coffre.then(db=>db&&new Promise(ok=>{const t=db.transaction("mem",mode,{durability:"strict"}),q=f(t.objectStore("mem"));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>ok()})).catch(()=>{});
+const ecrireMem=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}restauration.then(()=>acces("readwrite",s=>s.put(k==="historique"?histo:{reg,strict},k)))};
 let reg={nutrition:1,additifs:1,transformation:1,bio:1},strict=false;
-{const s=lireMem("reglages",{});for(const k in reg)if([0,1,2].includes(s.reg?.[k]))reg[k]=s.reg[k];strict=!!s.strict}
-let histo=lireMem("historique",[]);if(!Array.isArray(histo))histo=[];
-histo=histo.filter(h=>h&&codeValide(String(h.code)));
-function noterHisto(h){histo=[h,...histo.filter(x=>x.code!==h.code)].slice(0,200);ecrireMem("historique",histo)}
+const lireReglages=s=>{for(const k in reg)if([0,1,2].includes(s?.reg?.[k]))reg[k]=s.reg[k];strict=!!s?.strict};
+const nettoyer=l=>Array.isArray(l)?l.filter(h=>h&&codeValide(String(h.code))):[];
+lireReglages(lireMem("reglages",{}));
+let histo=nettoyer(lireMem("historique",[]));
+// Si la mémoire simple a été vidée, on reprend la copie de la base locale.
+const restauration=(async()=>{
+  if(lireMem("reglages",null)===null){const r=await acces("readonly",s=>s.get("reglages"));if(r){lireReglages(r);montrerReglages()}}
+  if(lireMem("historique",null)===null){const h=nettoyer(await acces("readonly",s=>s.get("historique")));if(h.length){histo=[...histo,...h.filter(x=>!histo.some(y=>y.code===x.code))].slice(0,200);try{localStorage.setItem("historique",JSON.stringify(histo))}catch{}if(location.hash==="#historique")afficherHisto()}}
+})();
+function noterHisto(h){histo=[h,...histo.filter(x=>x.code!==h.code)].slice(0,200);ecrireMem("historique",histo);navigator.storage?.persist?.().catch(()=>{})}
 
 /* ---- Accès à la base ---- */
 async function lire(url){
@@ -54,23 +63,46 @@ async function alternatives(p){
   return pool;
 }
 
+/* ---- Sources officielles croisées ---- */
+let ciqual;
+const chargerCiqual=()=>ciqual??=fetch("ciqual.json").then(r=>r.ok?r.json():Promise.reject()).catch(()=>{ciqual=undefined;return null});
+async function referenceCiqual(p){
+  const t=await Promise.race([chargerCiqual(),new Promise(r=>setTimeout(r,2500,null))]);if(!t)return null;
+  for(const c of[...(p.categories_tags||[])].reverse()){const code=t.rayons[c.normalize("NFD").replace(/[\u0300-\u036f]/g,"")],a=t.aliments[code];if(a)return{nom:a[0],valeurs:a.slice(1)}}
+  return null;
+}
+async function chercherRappels(etat){
+  if(etat.rappels||etat.rappelsEnCours)return;etat.rappelsEnCours=true;
+  const url=w=>`https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/rappelconso-v2-gtin-trie/records?limit=10&where=${encodeURIComponent(w)}`,code=etat.p.code.replace(/^0+/,"");
+  try{const r=await lire(url(`gtin=${code}`)).catch(()=>lire(url(`gtin="${etat.p.code}"`)));if(!Array.isArray(r?.results))throw 0;etat.rappels=r.results.map(x=>({date:new Date(x.date_publication),motif:texte(x.motif_rappel),lien:/^https:\/\/rappel\.conso\.gouv\.fr\//.test(x.lien_vers_la_fiche_rappel||"")?x.lien_vers_la_fiche_rappel:"https://rappel.conso.gouv.fr"})).sort((a,b)=>b.date-a.date)}
+  catch{etat.rappels="erreur"}
+  if(courant===etat&&location.hash==="#produit-"+etat.p.code)afficher();
+}
+
 /* ---- Fiche produit ---- */
 const vus=new Map();let courant=null,detail="base",tour=0,depart=0;
-const image=(url,cls,alt)=>{const u=photoSure(url),vide=()=>el("div",{class:cls},cls==="photo"?"Pas de photo dans la base":"");if(!u)return vide();const i=el("img",{class:cls,src:u,alt,loading:cls==="photo"?"eager":"lazy"});i.onerror=()=>i.replaceWith(vide());return i};
+// Ce qu'on sait déjà d'un produit vu dans une liste : on l'affiche sans attendre la fiche.
+const connus=new Map();
+// Avec « garde », la même photo est réutilisée quand la fiche se met à jour, pour éviter qu'elle clignote.
+const image=(url,cls,alt,garde)=>{
+  const u=photoSure(url),cle=cls+u,vide=()=>el("div",{class:cls},cls==="photo"?"Pas de photo dans la base":"");
+  if(!u)return vide();if(garde?.has(cle))return garde.get(cle);
+  const i=el("img",{class:cls,alt,decoding:"async"});i.onerror=()=>i.replaceWith(vide());i.src=u;garde?.set(cle,i);return i};
 async function ouvrir(code){
   const n=++tour,t0=depart||performance.now();depart=0;message("");
   if(vus.has(code)){courant=vus.get(code);afficher();enregistrer();return}
-  courant=null;$("#resultat").replaceChildren(el("p",{},"Recherche du produit…"));
+  courant=null;const k=connus.get(code);
+  $("#resultat").replaceChildren(k?el("div",{class:"fiche"},el("div",{class:"identite"},image(k.image,"photo",""),el("div",{},el("h2",{class:"nom"},k.nom),el("p",{class:"doux"},"Calcul de la note…")))):el("p",{},"Recherche du produit…"));
   try{
     const r=await lire(`${API}api/v2/product/${code}.json?fields=${CHAMPS}`);if(n!==tour)return;
     const p=r?.product;
     if(!p||r.status===0){$("#resultat").replaceChildren(el("div",{class:"fiche"},el("h2",{},"Produit absent de la base"),el("p",{},`Aucune fiche pour le code ${code}. Vérifie les chiffres, ou ajoute le produit sur Open Food Facts pour aider tout le monde.`),el("div",{class:"actions"},el("a",{href:"#scanner"},"Scanner un autre produit"),el("a",{href:`https://fr.openfoodfacts.org/produit/${code}`,rel:"noopener"},"Voir sur Open Food Facts"))));return}
-    p.code=code;courant={p,pool:null};vus.set(code,courant);afficher();courant.temps=(performance.now()-t0)/1000;enregistrer();
+    p.code=code;p.ref=await referenceCiqual(p);if(n!==tour)return;courant={p,pool:null,photos:new Map()};vus.set(code,courant);afficher();courant.temps=(performance.now()-t0)/1000;enregistrer();
   }catch(e){if(n===tour)$("#resultat").replaceChildren(el("div",{class:"fiche"},el("p",{},e.message),el("button",{class:"fort",onclick:()=>ouvrir(code)},"Réessayer")))}
 }
 function enregistrer(){
   const{p,temps,pool}=courant,r=noter(p,reg,strict);
-  noterHisto({code:p.code,nom:nomDe(p),marque:texte(p.brands),image:photoSure(p.image_front_small_url),note:r?r.note:null,date:Date.now(),temps:temps??null,alt:r&&r.note<60&&pool?choisir(p,pool,reg,strict).length:null,confiance:controler(p).niveau});
+  noterHisto({code:p.code,nom:nomDe(p),marque:texte(p.brands),image:photoSure(p.image_front_small_url),note:r?r.note:null,estime:!!r?.estime.length,date:Date.now(),temps:temps??null,alt:r&&r.note<60&&pool?choisir(p,pool,reg,strict).length:null,confiance:controler(p).niveau});
 }
 async function chercherAlternatives(etat){
   if(etat.pool||etat.enCours)return;etat.enCours=true;etat.erreur="";
@@ -79,12 +111,18 @@ async function chercherAlternatives(etat){
 }
 function afficher(){
   const{p}=courant,base=noter(p),mien=noter(p,reg,strict),z=$("#resultat"),ctl=controler(p);
-  const identite=el("div",{class:"identite"},image(p.image_front_url||p.image_front_small_url,"photo","Photo du produit : "+nomDe(p)),el("div",{},el("h2",{class:"nom"},nomDe(p)),el("p",{class:"doux"},[texte(p.brands),texte(p.quantity)].filter(Boolean).join(", ")),el("p",{class:"doux"},"Code "+p.code)));
+  const identite=el("div",{class:"identite"},image(p.image_front_url||p.image_front_small_url,"photo","Photo du produit : "+nomDe(p),courant.photos),el("div",{},el("h2",{class:"nom"},nomDe(p)),el("p",{class:"doux"},[texte(p.brands),texte(p.quantity)].filter(Boolean).join(", ")),el("p",{class:"doux"},"Code "+p.code)));
   identite.lastChild.append(el("button",{class:"discret faux",onclick:()=>{histo=histo.filter(h=>h.code!==p.code);ecrireMem("historique",histo);annonce="Produit retiré de ton historique. Scanne de nouveau, ou compare les chiffres avec ceux de l'emballage.";location.hash="scanner"}},"Ce n'est pas mon produit"));
-  const pied=el("div",{class:"fiche"},el("h2",{},`Confiance dans les données : ${ctl.niveau}`),el("ul",{class:"controle"},...ctl.points.map(x=>el("li",{class:x.ok?"ok":"non"},x.texte))),
+  const cmp=comparer(p),rap=courant.rappels,an=Date.now()-365*864e5,recents=Array.isArray(rap)?rap.filter(x=>x.date>an):[];
+  if(!rap)chercherRappels(courant);
+  const alerte=recents.length?el("div",{class:"fiche alerte",role:"alert"},el("h2",{},"Ce code-barres a fait l'objet d'un rappel"),el("p",{},`${recents[0].date.toLocaleDateString("fr-FR")} : ${recents[0].motif||"motif non précisé"}.`),el("p",{},"Seuls certains lots sont concernés. Compare le numéro de lot de ton produit avec la fiche officielle avant de le consommer."),el("a",{href:recents[0].lien,rel:"noopener"},"Voir la fiche officielle RappelConso")):null;
+  const pied=el("div",{class:"fiche"},el("h2",{},`Confiance dans les données : ${ctl.niveau}`),el("ul",{class:"controle"},...ctl.points.map(x=>el("li",{class:x.ok?"ok":"non"},x.texte)),
+      !rap?el("li",{},"Rappels de produits : vérification…"):rap==="erreur"?el("li",{class:"non"},"Rappels de produits : vérification impossible pour le moment"):recents.length?el("li",{class:"non"},"Rappel récent publié sur RappelConso"):el("li",{class:"ok"},rap.length?`Dernier rappel connu : ${rap[0].date.toLocaleDateString("fr-FR")}`:"Aucun rappel trouvé pour ce code-barres sur RappelConso")),
+    cmp.length?el("div",{},el("h3",{},"Comparé à la moyenne officielle"),el("p",{class:"doux"},`« ${p.ref.nom} », table Ciqual 2025 de l'Anses, pour 100 g.`),el("table",{class:"ticket trois"},el("thead",{},el("tr",{},el("th",{},"Nutriment"),el("th",{},"Produit"),el("th",{},"Moyenne"))),el("tbody",{},...cmp.map(l=>el("tr",{},el("td",{},l.nom),el("td",{},nb(l.produit)+" g"),el("td",{},nb(l.moyenne)+" g")))))):null,
     el("div",{class:"actions"},el("a",{class:"discret",href:`https://fr.openfoodfacts.org/produit/${p.code}`,rel:"noopener"},"Fiche Open Food Facts")));
-  if(!base){z.replaceChildren(el("div",{class:"fiche"},identite,el("p",{},"Note impossible : la base ne contient pas de Nutri-Score calculé pour ce produit.")),pied);return}
-  const r=detail==="base"?base:mien,etq=(t,x,c)=>el("div",{class:"etiquette "+c},el("span",{},t),el("b",{},String(x.note)),el("sup",{},"/100")),corps=[];
+  if(!base){const nova=+p.nova_group,add=(p.additives_tags||[]).map(codeAdditif).filter(Boolean);
+    z.replaceChildren(...[alerte,el("div",{class:"fiche"},identite,el("h2",{},"Pas de note pour ce produit"),el("p",{},nutriscoreDe(p).raison),nova?el("p",{},`Transformation : groupe Nova ${nova} sur 4.`):null,add.length?el("p",{},`Additifs déclarés : ${[...new Set(add)].map(x=>"E"+x).join(", ")}.`):null),pied].filter(Boolean));return}
+  const r=detail==="base"?base:mien,etq=(t,x,c)=>el("div",{class:"etiquette "+c},el("span",{},t),el("b",{},(x.estime.length?"≈":"")+x.note),el("sup",{},"/100")),corps=[];
   for(const b of r.blocs){
     corps.push(el("tr",{class:"titre"},el("td",{},NOMS[b.cle],b.note?el("small",{},b.note):null),el("td",{},`${nb(b.points)} / ${nb(b.max)}`)));
     for(const l of b.lignes)corps.push(el("tr",{},el("td",{},l.nom,l.raison?el("small",{},l.raison):null),el("td",{class:l.perte?"moins":"zero"},l.perte?`−${nb(l.perte)}`:"0")));
@@ -93,36 +131,42 @@ function afficher(){
   corps.push(el("tr",{class:"total"},el("td",{},"Note, arrondie"),el("td",{},`${r.note} / 100`)));
   const onglet=(k,t)=>el("button",{"aria-pressed":String(detail===k),onclick:()=>{detail=k;afficher()}},t);
   const tete=el("div",{class:"fiche"},identite,el("div",{class:"etiquettes"},etq("Ma note",mien,""),etq("Note de base",base,"second")),
+    base.estime.length?el("p",{class:"estime"},`Note estimée. Donnée absente ou remplacée : ${base.estime.join(" ; ")}.`):null,
     base.partielle.length?el("p",{},`Note partielle : donnée absente pour « ${base.partielle.map(k=>NOMS[k]).join(" », « ")} ».`):null);
   const ticket=el("div",{class:"fiche"},el("h2",{},"Où partent les points"),el("div",{class:"onglets"},onglet("base","Note de base"),onglet("mien","Ma note")),el("table",{class:"ticket"},el("tbody",{},...corps)));
   let alt=null;
   if(mien.note<60){
     alt=el("div",{class:"fiche"},el("h2",{},"Mieux notés dans le même rayon"));
     if(courant.pool){const a=choisir(p,courant.pool,reg,strict);
-      alt.append(a.length?el("ul",{class:"liste"},...a.map(({q,r})=>el("li",{},lien(q,r.note)))):el("p",{},"Aucun produit mieux noté trouvé dans ce rayon."));
+      alt.append(a.length?el("ul",{class:"liste"},...a.map(({q,r})=>el("li",{},lien(q,r.note,undefined,courant.photos)))):el("p",{},"Aucun produit mieux noté trouvé dans ce rayon."));
       if(a.length&&a.length<3)alt.append(el("p",{class:"doux"},"La base contient moins de 3 alternatives fiables pour ce rayon."));
     }else if(courant.erreur)alt.append(el("p",{},courant.erreur),el("button",{onclick:()=>{chercherAlternatives(courant);afficher()}},"Relancer la recherche"));
     else{alt.append(el("p",{},"Recherche des alternatives…"));chercherAlternatives(courant)}
   }
-  z.replaceChildren(...[tete,alt,ticket,pied].filter(Boolean));
+  z.replaceChildren(...[alerte,tete,alt,ticket,pied].filter(Boolean));
 }
-function lien(q,note,sous){return el("a",{href:"#produit-"+q.code},image(q.image_front_small_url||q.image,"vignette",""),note!=null?el("span",{class:"mini"},String(note)):null,el("span",{},q.nom||nomDe(q),el("br"),el("span",{class:"doux"},sous??[texte(q.brands),texte(q.quantity)].filter(Boolean).join(", "))))}
+function lien(q,note,sous,garde){const img=q.image_front_small_url||q.image;connus.set(String(q.code),{nom:q.nom||nomDe(q),image:img});return el("a",{href:"#produit-"+q.code},image(img,"vignette","",garde),note!=null?el("span",{class:"mini"},String(note)):null,el("span",{},q.nom||nomDe(q),el("br"),el("span",{class:"doux"},sous??[texte(q.brands),texte(q.quantity)].filter(Boolean).join(", "))))}
 
 /* ---- Recherche par nom ---- */
 let essai=0;
 $("#recherche").onsubmit=async e=>{e.preventDefault();$("#mots").blur();const n=++essai,z=$("#trouves");z.replaceChildren(el("p",{},"Recherche…"));
   try{const l=(await chercher($("#mots").value)).filter(q=>codeValide(String(q.code)));if(n!==essai)return;
-    z.replaceChildren(l.length?el("ul",{class:"liste"},...l.map(q=>el("li",{},lien(q)))):el("p",{},"Aucun produit trouvé. Essaie avec moins de mots, ou scanne le code-barres."))}
+    const items=x=>x.map(q=>el("li",{},lien(q)));
+    if(!l.length)return z.replaceChildren(el("p",{},"Aucun produit trouvé. Essaie avec moins de mots, ou scanne le code-barres."));
+    const ul=el("ul",{class:"liste"},...items(l.slice(0,10))),plus=l.length>10?el("button",{class:"plus",onclick:()=>{ul.append(...items(l.slice(10)));plus.remove()}},`Afficher ${l.length-10} autres produits`):"";
+    z.replaceChildren(ul,plus)}
   catch(x){if(n===essai)z.replaceChildren(el("p",{},x.message))}};
 
 /* ---- Historique ---- */
 function afficherHisto(){
-  const z=$("#liste");if(!histo.length)return z.replaceChildren(el("p",{},"Les produits que tu scannes apparaîtront ici."),el("a",{href:"#scanner"},"Scanner un produit"));
+  const z=$("#liste"),iphone=/iPhone|iPad/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1;
+  const conseil=iphone&&!navigator.standalone?el("p",{class:"message info"},"Tu utilises l'application dans le navigateur. Pour garder ton historique, touche « Partager », puis « Sur l'écran d'accueil », et ouvre-la toujours depuis son icône. En navigation privée, l'historique s'efface à la fermeture."):"";
+  if(!histo.length)return z.replaceChildren(conseil,el("p",{},"Les produits que tu scannes apparaîtront ici."),el("a",{href:"#scanner"},"Scanner un produit"));
   let sur=false;
   const vider=el("button",{class:"discret",onclick:()=>{if(!sur){sur=true;vider.textContent="Confirmer : tout effacer";return}histo=[];ecrireMem("historique",histo);afficherHisto()}},"Tout effacer");
-  const copier=el("button",{onclick:async()=>{const t=histo.map(h=>[h.code,h.nom,h.note==null?"note impossible":h.note+"/100",h.temps!=null?nb(h.temps)+" s":"",h.alt!=null?h.alt+" alternatives":"","confiance "+(h.confiance||"?")].filter(Boolean).join(" ; ")).join("\n");
+  const copier=el("button",{onclick:async()=>{const t=histo.map(h=>[h.code,h.nom,h.note==null?"note impossible":(h.estime?"≈":"")+h.note+"/100",h.temps!=null?nb(h.temps)+" s":"",h.alt!=null?h.alt+" alternatives":"","confiance "+(h.confiance||"?")].filter(Boolean).join(" ; ")).join("\n");
     try{await navigator.clipboard.writeText(t);copier.textContent="Résultats copiés"}catch{copier.textContent="Copie refusée par le navigateur"}setTimeout(()=>copier.textContent="Copier mes résultats",2500)}},"Copier mes résultats");
-  z.replaceChildren(el("ul",{class:"liste"},...histo.map(h=>el("li",{},lien(h,h.note??"?",[h.marque,new Date(h.date).toLocaleDateString("fr-FR",{day:"numeric",month:"long"})].filter(Boolean).join(", ")),el("button",{class:"discret","aria-label":"Retirer "+h.nom,onclick:()=>{histo=histo.filter(x=>x.code!==h.code);ecrireMem("historique",histo);afficherHisto()}},"Retirer")))),el("div",{class:"actions"},copier,vider));
+  z.replaceChildren(conseil,el("ul",{class:"liste"},...histo.map(h=>el("li",{},lien(h,h.note==null?"–":(h.estime?"≈":"")+h.note,[h.marque,new Date(h.date).toLocaleDateString("fr-FR",{day:"numeric",month:"long"})].filter(Boolean).join(", ")),el("button",{class:"discret","aria-label":"Retirer "+h.nom,onclick:()=>{histo=histo.filter(x=>x.code!==h.code);ecrireMem("historique",histo);afficherHisto()}},"Retirer")))),el("div",{class:"actions"},copier,vider));
 }
 
 /* ---- Caméra ---- */
@@ -161,15 +205,16 @@ $("#saisie").onsubmit=e=>{e.preventDefault();const c=$("#code").value.replace(/\
 /* ---- Réglages ---- */
 const garder=()=>{detail="mien";ecrireMem("reglages",{reg,strict})};
 for(const k in reg){const s=el("select",{id:"r-"+k},...(k==="nutrition"?[1,2]:[0,1,2]).map(i=>el("option",{value:i},["Ignorer","Normal","Important"][i])));s.value=reg[k];s.onchange=()=>{reg[k]=+s.value;garder()};$("#reglages").append(el("fieldset",{},el("legend",{},el("label",{for:"r-"+k},NOMS[k])),s))}
-$("#strict").checked=strict;$("#strict").onchange=e=>{strict=e.target.checked;garder()};
+const montrerReglages=()=>{for(const k in reg)$("#r-"+k).value=reg[k];$("#strict").checked=strict};montrerReglages();$("#strict").onchange=e=>{strict=e.target.checked;garder()};
 
 /* ---- Navigation ---- */
-let annonce="";
+let annonce="",vueAvant="";const positions={};history.scrollRestoration="manual";
 function aller(){
   const h=location.hash.slice(1),code=h.startsWith("produit-")?h.slice(8):"",vue=code&&codeValide(code)?"produit":["scanner","rechercher","historique","reglages"].includes(h)?h:"scanner";
-  if(vue!=="scanner")arreter();tour++;message(annonce,true);annonce="";scrollTo(0,0);
+  if(vue!=="scanner")arreter();positions[vueAvant]=scrollY;vueAvant=vue;tour++;message(annonce,true);const haut=annonce?0:positions[vue]||0;annonce="";
   document.querySelectorAll(".vue").forEach(v=>v.hidden=v.id!=="v-"+vue);
   document.querySelectorAll("nav a").forEach(a=>a.hash==="#"+vue?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
   if(vue==="produit")ouvrir(code);if(vue==="historique")afficherHisto();
+  scrollTo(0,["rechercher","historique"].includes(vue)?haut:0);
 }
-addEventListener("hashchange",aller);aller();
+addEventListener("hashchange",aller);aller();chargerCiqual();

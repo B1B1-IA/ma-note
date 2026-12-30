@@ -3,10 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: https://images.openfoodfacts.org https://images.openfoodfacts.net; connect-src 'self' https://world.openfoodfacts.org https://search.openfoodfacts.org; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: https://images.openfoodfacts.org https://images.openfoodfacts.net; connect-src 'self' https://world.openfoodfacts.org https://search.openfoodfacts.org https://data.economie.gouv.fr; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#14213d">
 <meta name="description" content="Note sur 100 des produits alimentaires, point par point, avec des alternatives mieux notées.">
 <title>Ma note alimentaire</title>
+<link rel="preconnect" href="https://images.openfoodfacts.org">
+<link rel="preconnect" href="https://world.openfoodfacts.org" crossorigin>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone-180.png">
 <link rel="apple-touch-icon" href="icone-180.png">
@@ -54,9 +56,10 @@
 <label class="case"><input type="checkbox" id="strict"><span>Mode strict<br><span class="doux">Un produit ultra-transformé ne dépasse jamais 59/100 dans ma note.</span></span></label></div>
 <h2>D'où viennent les notes</h2>
 <p>Les données et les photos viennent d'<a href="https://fr.openfoodfacts.org" rel="noopener">Open Food Facts</a>, une base ouverte remplie par des bénévoles (données sous licence ODbL, photos sous licence CC BY-SA). En cas de doute, l'emballage fait foi.</p>
+<p>L'application croise ces données avec deux sources officielles : la table Ciqual 2025 de l'<a href="https://ciqual.anses.fr" rel="noopener">Anses</a>, qui donne la composition moyenne des aliments, et <a href="https://rappel.conso.gouv.fr" rel="noopener">RappelConso</a>, qui publie les rappels de produits. Le signe ≈ indique une note estimée.</p>
 <p>Les poids et les points retirés sont des choix de l'auteur, appuyés sur le Nutri-Score, la classification Nova et des avis de l'Anses, de l'EFSA et de l'OMS. Ce n'est pas un avis médical. Application conçue avec l'aide d'une IA.</p>
 <h2>Tes données</h2>
-<p>Ton historique et tes réglages restent sur ce téléphone. Les codes scannés et les mots cherchés sont envoyés à Open Food Facts pour trouver les produits. L'image de la caméra n'est ni envoyée ni enregistrée.</p>
+<p>Ton historique et tes réglages restent sur ce téléphone. Les codes scannés et les mots cherchés sont envoyés à Open Food Facts pour trouver les produits. Les codes sont aussi envoyés à RappelConso, le service public des rappels. L'image de la caméra n'est ni envoyée ni enregistrée.</p>
 </section>
 </main>
 <nav aria-label="Menu"><a href="#scanner">Scanner</a><a href="#rechercher">Rechercher</a><a href="#historique">Historique</a><a href="#reglages">Réglages</a></nav>

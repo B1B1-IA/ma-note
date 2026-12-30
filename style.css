@@ -20,6 +20,9 @@ button.fort{background:var(--encre);color:#fff;font-weight:600}
 button[aria-pressed=true]{background:var(--encre);color:#fff}
 .message{padding:14px 16px;background:#fff;border:2px solid var(--perte);border-radius:4px;margin:0 0 20px}
 .message.info{border-color:var(--encre)}
+.alerte{border:3px solid var(--perte)}
+.alerte h2{color:var(--perte)}
+.estime{margin:14px 0 0}
 .viseur{position:relative;background:var(--encre);height:min(56vh,440px);display:grid;place-items:center;overflow:hidden;border-radius:4px;margin-bottom:10px}
 .viseur video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .viseur .cadre{position:absolute;width:78%;height:34%;border:4px solid var(--etiquette);border-radius:4px}
@@ -30,7 +33,7 @@ button[aria-pressed=true]{background:var(--encre);color:#fff}
 .identite>div:last-child{min-width:0;overflow-wrap:anywhere}
 .identite p{margin:4px 0 0}
 .photo{flex:none;width:132px;height:132px;object-fit:contain;background:#fff;border:1px solid var(--trait);display:grid;place-items:center;text-align:center;font-size:.85rem;color:var(--doux);padding:4px}
-.vignette{flex:none;width:58px;height:58px;object-fit:contain;background:#fff;border:1px solid var(--trait);display:block}
+.vignette{flex:none;width:58px;height:58px;object-fit:contain;background:#f4f7fa;border:1px solid var(--trait);display:block}
 .etiquettes{display:flex;gap:12px;flex-wrap:wrap}
 .etiquette{background:var(--etiquette);padding:8px 14px 10px;min-width:126px;border-radius:3px}
 .etiquette span{display:block;font-size:.88rem;line-height:1.3}
@@ -44,12 +47,17 @@ button[aria-pressed=true]{background:var(--encre);color:#fff}
 .ticket tr.titre td{font-weight:700;padding-top:18px;border-bottom:2px solid var(--encre)}
 .ticket tr.total td{font-weight:700;font-size:1.15rem;border-bottom:0;border-top:2px solid var(--encre)}
 .ticket .moins{color:var(--perte)}.ticket .zero{color:var(--doux)}
+.trois th{text-align:right;font-size:.88rem;padding:4px 0;border-bottom:2px solid var(--encre)}
+.trois th:first-child{text-align:left}
+.trois td:nth-child(2){text-align:right;font-weight:600}
+h3{font-size:1rem;margin:20px 0 4px}
+.plus{width:100%;margin-top:16px}
 .ticket small{display:block;color:var(--doux);font-size:.86rem;font-weight:400}
 .liste{list-style:none;margin:0;padding:0}
 .liste li{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--trait)}
 .liste a{flex:1;min-width:0;display:flex;gap:14px;align-items:center;padding:10px 0;text-decoration:none;overflow-wrap:anywhere}
 .liste a>span:last-child{min-width:0}
-.mini{flex:none;width:52px;background:var(--etiquette);text-align:center;font:700 1.6rem/1.5 var(--etroit);border-radius:3px}
+.mini{flex:none;min-width:52px;padding:0 4px;background:var(--etiquette);text-align:center;font:700 1.6rem/1.5 var(--etroit);border-radius:3px}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .discret{border:0;text-decoration:underline;padding:10px 6px}
 .faux{padding:4px 0;font-size:.92rem;text-align:left}
