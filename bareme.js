@@ -99,7 +99,7 @@ function criteres(p){
 // (la vanilline du Nutella, par exemple) : on relit donc la liste d'ingrédients. Au moindre doute, la perte reste entière.
 const INDICES=/arom|flavou?r|sabor|smaak|aroom|vanil+in|sirop|syrup|sirup|jarabe|sciroppo|maltodextr|dextros|fructos|glucos|lactos|inverti|invert |isola|protein|casein|serum|petit-lait|whey|suero|molke|gluten|hydro[gl]|modifi|fibr|edulcor|sweetener|separe[es]* mecaniquement/;
 function lecithineSeule(p){
-  const a=(p.additives_tags||[]).map(codeAdditif).filter(Boolean),t=typeof p.ingredients_text==="string"?p.ingredients_text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/traces?\b|(?:peut|peuvent) contenir|may contain/)[0]:"";
+  const a=(p.additives_tags||[]).map(codeAdditif).filter(Boolean),t=typeof p.ingredients_text==="string"?p.ingredients_text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/(traces?\b|(?:peut|peuvent) contenir|may contain)[^.]*/g,""):"";
   return a.length>0&&a.every(x=>x===322)&&/lecit|lezit/.test(t)&&!INDICES.test(t);
 }
 function noter(p,reg={},strict=false){
