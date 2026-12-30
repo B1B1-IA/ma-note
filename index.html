@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: https://images.openfoodfacts.org https://images.openfoodfacts.net; connect-src 'self' https://world.openfoodfacts.org https://search.openfoodfacts.org; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#14213d">
+<meta name="description" content="Note sur 100 des produits alimentaires, point par point, avec des alternatives mieux notées.">
+<title>Ma note alimentaire</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-180.png">
+<link rel="apple-touch-icon" href="icone-180.png">
+<meta name="apple-mobile-web-app-title" content="Ma note">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<div id="message" class="message" role="status" hidden></div>
+
+<section class="vue" id="v-scanner">
+<h1>Scanne un produit</h1>
+<div class="viseur" id="viseur">
+<video id="video" playsinline muted hidden></video>
+<div class="cadre" aria-hidden="true"></div>
+<button id="camera" class="fort">Ouvrir la caméra</button>
+</div>
+<p class="doux" id="aide">Place le code-barres dans le cadre. La note s'affiche toute seule.</p>
+<form id="saisie" novalidate>
+<label for="code">Ou tape les chiffres du code-barres</label>
+<div class="ligne"><input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="3017620422003"><button class="fort">Noter</button></div>
+</form>
+</section>
+
+<section class="vue" id="v-rechercher" hidden>
+<h1>Cherche un produit</h1>
+<form id="recherche" novalidate>
+<label for="mots">Nom ou marque</label>
+<div class="ligne"><input id="mots" type="search" autocomplete="off" maxlength="80" placeholder="yaourt nature"><button class="fort">Chercher</button></div>
+</form>
+<div id="trouves"></div>
+</section>
+
+<section class="vue" id="v-produit" hidden><div id="resultat"></div></section>
+
+<section class="vue" id="v-historique" hidden>
+<h1>Mes produits</h1>
+<div id="liste"></div>
+</section>
+
+<section class="vue" id="v-reglages" hidden>
+<h1>Mes réglages</h1>
+<p>Choisis ce qui compte pour toi. « Ma note » change, la note de base reste la même pour tout le monde.</p>
+<div class="fiche"><div id="reglages"></div>
+<label class="case"><input type="checkbox" id="strict"><span>Mode strict<br><span class="doux">Un produit ultra-transformé ne dépasse jamais 59/100 dans ma note.</span></span></label></div>
+<h2>D'où viennent les notes</h2>
+<p>Les données et les photos viennent d'<a href="https://fr.openfoodfacts.org" rel="noopener">Open Food Facts</a>, une base ouverte remplie par des bénévoles (données sous licence ODbL, photos sous licence CC BY-SA). En cas de doute, l'emballage fait foi.</p>
+<p>Les poids et les points retirés sont des choix de l'auteur, appuyés sur le Nutri-Score, la classification Nova et des avis de l'Anses, de l'EFSA et de l'OMS. Ce n'est pas un avis médical. Application conçue avec l'aide d'une IA.</p>
+<h2>Tes données</h2>
+<p>Ton historique et tes réglages restent sur ce téléphone. Les codes scannés et les mots cherchés sont envoyés à Open Food Facts pour trouver les produits. L'image de la caméra n'est ni envoyée ni enregistrée.</p>
+</section>
+</main>
+<nav aria-label="Menu"><a href="#scanner">Scanner</a><a href="#rechercher">Rechercher</a><a href="#historique">Historique</a><a href="#reglages">Réglages</a></nav>
+<script src="bareme.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
