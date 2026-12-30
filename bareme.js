@@ -38,12 +38,24 @@ function valeursDe(p){
   const n=p.nutriments||{},d=p.nutriscore?.["2023"]?.data||{},v={},num=x=>typeof x==="number"&&isFinite(x)?x:null;
   for(const k in VALEURS)v[k]=num(n[VALEURS[k][1]+"_100g"])??num(d[k]);
   v.energy??=num(n["energy-kcal_100g"])!==null?n["energy-kcal_100g"]*4.184:null;
+  if(v.salt===null&&num(n.sodium_100g)!==null)v.salt=n.sodium_100g*2.5;
   if(v.saturated_fat===null&&v.fat===0)v.saturated_fat=0;
   if(v.sugars===null&&n.carbohydrates_100g===0)v.sugars=0;
   v.fiber=num(n.fiber_100g)??num(d.fiber);
   v.fruits=num(d.fruits_vegetables_legumes)??num(n["fruits-vegetables-legumes-estimate-from-ingredients_100g"]);
   v.edulcorants=d.non_nutritive_sweeteners>0||(p.additives_tags||[]).some(t=>EDULCORANTS.includes(codeAdditif(t)));
   return v;
+}
+// Noms des valeurs absentes, parmi les 7 du tableau nutritionnel obligatoire.
+const enumerer=l=>l.length>1?l.slice(0,-1).join(", ")+" et "+l.at(-1):l[0];
+function absents(p){const v=valeursDe(p);return[...Object.keys(VALEURS).filter(k=>v[k]===null).map(k=>VALEURS[k][0]),...(typeof p.nutriments?.carbohydrates_100g==="number"?[]:["les glucides"])]}
+// Cherche ailleurs une valeur absente, de la source la plus sûre à la moins sûre.
+function chercherValeur(p,k,v){
+  const c=p.nutriments?.carbohydrates_100g,e=p.nutriments_estimated?.[VALEURS[k][1]+"_100g"],m=p.ref?.valeurs[VALEURS[k][2]];
+  if(k==="energy"&&typeof c==="number"&&v.fat!==null&&v.proteins!==null)return[37*v.fat+17*(c+v.proteins)+8*(v.fiber||0),"calculée à partir des autres nutriments"];
+  if(typeof m==="number")return[m,`moyenne officielle Ciqual de « ${p.ref.nom} »`];
+  if(typeof e==="number")return[e,"estimation d'Open Food Facts d'après les ingrédients"];
+  return null;
 }
 const SANS_SCORE={"en:alcoholic-beverages":"les boissons alcoolisées","en:baby-foods":"l'alimentation pour bébé","en:baby-milks":"les laits pour bébé","en:chewing-gum":"les chewing-gums","en:food-additives":"les additifs vendus seuls","en:dietary-supplements":"les compléments alimentaires","en:meal-replacements":"les substituts de repas","en:salts":"le sel","en:spices":"les épices","en:sugar-substitutes":"les substituts de sucre","en:vinegars":"les vinaigres","en:non-food-products":"les produits non alimentaires"};
 // Rend le Nutri-Score fourni, ou le calcule, ou explique pourquoi c'est impossible.
@@ -58,9 +70,14 @@ function nutriscoreDe(p){
     if(!/\d\s*k?g\b/i.test(p.quantity||""))return{raison:"La base n'indique pas le type de produit : impossible de savoir s'il faut le noter comme une boisson ou comme un aliment."};
     d={};estime.push("le type de produit, absent de la base : noté comme un aliment solide");
   }
-  const v=valeursDe(p),manque=[];
-  for(const k in VALEURS)if(v[k]===null){if(p.ref){v[k]=p.ref.valeurs[VALEURS[k][2]];if(v[k]!==null){estime.push(`${VALEURS[k][0]}, d'après la moyenne officielle « ${p.ref.nom} »`);continue}}if(k!=="fat"||d.is_fat_oil_nuts_seeds==1)manque.push(VALEURS[k][0])}
-  if(manque.length)return{raison:`Il manque dans la base : ${manque.join(", ")}. Tu peux les ajouter sur Open Food Facts à partir de l'emballage.`};
+  const v=valeursDe(p),manque=absents(p);
+  if(manque.length>2)return{raison:`Il manque ${manque.length} des 7 valeurs du tableau nutritionnel : ${enumerer(manque)}. Au-delà de 2, la note ne serait pas fiable. Tu peux les ajouter sur Open Food Facts à partir de l'emballage.`};
+  // Les matières grasses ne servent au calcul que pour les huiles et les fruits à coque.
+  for(const k in VALEURS)if(v[k]===null&&(k!=="fat"||d.is_fat_oil_nuts_seeds==1)){
+    const nom=VALEURS[k][0],t=chercherValeur(p,k,v);
+    if(t){v[k]=t[0];estime.push(`${nom} : ${t[0].toLocaleString("fr-FR",{maximumFractionDigits:k==="energy"?0:1})} ${UNITES[k]||"g"} pour 100 g, ${t[1]}`)}
+    else estime.push(`${nom} : introuvable, donc non compté. La vraie note peut être plus ${k==="proteins"?"haute":"basse"}`);
+  }
   return{...calculerNutriscore(v,d),estime,calcule:true};
 }
 function comparer(p){
@@ -114,8 +131,8 @@ function noter(p,reg={},strict=false){
 }
 function controler(p,maintenant=Date.now()){
   const n=p.nutriments||{},v=k=>typeof n[k+"_100g"]==="number"?n[k+"_100g"]:null,r=[];
-  const cles=["energy-kj","fat","saturated-fat","carbohydrates","sugars","proteins","salt"],manque=cles.filter(k=>v(k)===null);
-  r.push({ok:!manque.length,texte:manque.length?`Tableau nutritionnel incomplet (${manque.length} valeur${manque.length>1?"s":""} sur 7 absente${manque.length>1?"s":""})`:"Tableau nutritionnel complet"});
+  const manque=absents(p);
+  r.push({ok:!manque.length,texte:manque.length?`Tableau nutritionnel incomplet, ${manque.length} valeur${manque.length>1?"s":""} sur 7 absente${manque.length>1?"s":""} : ${enumerer(manque)}`:"Tableau nutritionnel complet"});
   if(["energy-kj","fat","carbohydrates","proteins"].every(k=>v(k)!==null)){
     const pol=v("polyols")||0,calc=37*v("fat")+17*(v("carbohydrates")-pol)+10*pol+17*v("proteins")+8*(v("fiber")||0)+29*.789*(v("alcohol")||0),dec=v("energy-kj");
     const ok=Math.abs(calc-dec)<=Math.max(80,.15*Math.max(calc,dec));

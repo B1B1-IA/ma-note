@@ -60,7 +60,8 @@ div.vignette{background:var(--fond)}
 .lecture small{font:600 1.2rem var(--titre);color:var(--doux);margin-left:4px}
 .verdict{display:block;font:700 1.35rem/1.2 var(--titre);margin-top:6px}
 .seconde{text-wrap:balance;text-align:center;margin:10px 0 0}
-.estime{margin:14px 0 0}
+.estime{margin:14px 0 0;padding:12px 14px;background:#fffc;border-radius:12px;font-size:.95rem}
+.estime ul{margin:4px 0 0;padding-left:18px}
 
 /* Détail des points */
 .onglets,.choix{display:flex;gap:4px;background:var(--fond);border-radius:14px;padding:4px}

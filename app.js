@@ -1,4 +1,4 @@
-const API="https://world.openfoodfacts.org/",CHAMPS="code,product_name,product_name_fr,brands,quantity,image_front_url,image_front_small_url,nutriscore,nutriments,nova_group,additives_tags,ingredients_text,labels_tags,categories_tags,last_modified_t";
+const API="https://world.openfoodfacts.org/",CHAMPS="code,product_name,product_name_fr,brands,quantity,image_front_url,image_front_small_url,nutriscore,nutriments,nutriments_estimated,nova_group,additives_tags,ingredients_text,labels_tags,categories_tags,last_modified_t";
 const $=s=>document.querySelector(s);
 function el(t,a={},...e){const n=document.createElement(t);for(const[k,v]of Object.entries(a))k==="class"?n.className=v:k.startsWith("on")?n.addEventListener(k.slice(2),v):n.setAttribute(k,v);n.append(...e.filter(x=>x!=null));return n}
 // Paliers d'affichage. 60 est le seuil validé ; 80 et 40 ne servent qu'à la couleur et au mot.
@@ -153,7 +153,7 @@ function afficher(){
   const tete=el("div",{class:"fiche tete p-"+palier(r.note)},identite,cadran(r,courant.t0),
     el("div",{class:"onglets"},onglet("mien","Ma note",mien),onglet("base","Note de base",base)),
     el("p",{class:"seconde"},detail==="base"?"La même pour tout le monde":"Calculée avec tes réglages"),
-    base.estime.length?el("p",{class:"estime"},`Note estimée. Donnée absente ou remplacée : ${base.estime.join(" ; ")}.`):null,
+    base.estime.length?el("div",{class:"estime"},el("b",{},"Note estimée : il manque des données sur la fiche"),el("ul",{},...base.estime.map(x=>el("li",{},x[0].toUpperCase()+x.slice(1)+".")))):null,
     base.partielle.length?el("p",{},`Note partielle : donnée absente pour « ${base.partielle.map(k=>NOMS[k]).join(" », « ")} ».`):null);
   const ticket=el("div",{class:"fiche"},el("h2",{},"Où partent les points"),el("p",{class:"doux"},detail==="base"?"Détail de la note de base":"Détail de « Ma note »"),...corps);
   let alt=null;
