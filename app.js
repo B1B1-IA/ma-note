@@ -1,6 +1,20 @@
 const API="https://world.openfoodfacts.org/",CHAMPS="code,product_name,product_name_fr,brands,quantity,image_front_url,image_front_small_url,nutriscore,nutriments,nova_group,additives_tags,ingredients_text,labels_tags,categories_tags,last_modified_t";
 const $=s=>document.querySelector(s);
 function el(t,a={},...e){const n=document.createElement(t);for(const[k,v]of Object.entries(a))k==="class"?n.className=v:k.startsWith("on")?n.addEventListener(k.slice(2),v):n.setAttribute(k,v);n.append(...e.filter(x=>x!=null));return n}
+// Paliers d'affichage. 60 est le seuil validé ; 80 et 40 ne servent qu'à la couleur et au mot.
+const palier=n=>n>=80?4:n>=60?3:n>=40?2:1,VERDICTS=["","À limiter","Moyen","Bon","Très bon"];
+function svg(t,a={},...e){const n=document.createElementNS("http://www.w3.org/2000/svg",t);for(const[k,v]of Object.entries(a))n.setAttribute(k,v);n.append(...e);return n}
+function cadran(r,t0){
+  const pos=(v,d)=>{const a=Math.PI*(1-v/100);return[150+d*Math.cos(a),150-d*Math.sin(a)].map(x=>x.toFixed(1))},s=svg("svg",{viewBox:"0 0 300 158","aria-hidden":"true"});
+  for(let v=0;v<=100;v+=2.5){const[x1,y1]=pos(v,v%20?122:114),[x2,y2]=pos(v,132);s.append(svg("line",{x1,y1,x2,y2,class:"g"+(r&&v<=r.note?" plein":"")}))}
+  for(const v of[0,20,40,60,80,100]){const[x,y]=pos(v,99);s.append(svg("text",{x,y:+y+4},v))}
+  if(r){const g=svg("path",{d:"M146 150L149 66h2L154 150zM140 150a10 10 0 1 1 20 0a10 10 0 1 1-20 0",class:"aiguille"});g.style.transform=`rotate(${r.note*1.8-90}deg)`;
+    // Délai négatif : l'aiguille ne repart pas de zéro quand la fiche se met à jour.
+    g.style.animationDelay=`${t0-performance.now()}ms`;s.append(g)}
+  return el("div",{class:"cadran"},s,r?el("div",{class:"lecture"},el("b",{},(r.estime.length?"≈":"")+r.note),el("small",{},"/100"),el("span",{class:"verdict"},VERDICTS[palier(r.note)])):el("p",{class:"doux"},"Calcul de la note…"));
+}
+const jauge=(x,max)=>{const f=max?Math.max(0,Math.min(1,x/max)):0;return svg("svg",{class:"jauge p-"+palier(f*100),"aria-hidden":"true"},svg("rect",{width:Math.max(3,f*100)+"%",height:"100%"}))};
+const croix=()=>svg("svg",{class:"trait",width:20,height:20,viewBox:"0 0 24 24","aria-hidden":"true"},svg("path",{d:"M6 6l12 12M18 6L6 18"}));
 const nb=x=>x.toLocaleString("fr-FR",{maximumFractionDigits:1});
 const texte=x=>Array.isArray(x)?x.map(v=>String(v).replace(/^xx:/,"")).join(", "):typeof x==="string"?x:x&&typeof x==="object"?texte(x.fr||x.main||Object.values(x)[0]):"";
 const nomDe=p=>texte(p.product_name_fr)||texte(p.product_name)||"Produit sans nom";
@@ -83,7 +97,7 @@ async function chercherRappels(etat){
 }
 
 /* ---- Fiche produit ---- */
-const vus=new Map();let courant=null,detail="base",tour=0,depart=0;
+const vus=new Map(),ouverts=new Set();let courant=null,detail="mien",tour=0,depart=0;
 // Ce qu'on sait déjà d'un produit vu dans une liste : on l'affiche sans attendre la fiche.
 const connus=new Map();
 // Avec « garde », la même photo est réutilisée quand la fiche se met à jour, pour éviter qu'elle clignote.
@@ -96,14 +110,14 @@ const image=(url,cls,alt,garde)=>{
   i.src=`/.netlify/images?url=${encodeURIComponent(u)}&w=${cls==="photo"?400:174}`;garde?.set(cle,i);return i};
 async function ouvrir(code){
   const n=++tour,t0=depart||performance.now();depart=0;message("");
-  if(vus.has(code)){courant=vus.get(code);afficher();enregistrer();return}
+  if(vus.has(code)){courant=vus.get(code);courant.t0=performance.now();afficher();enregistrer();return}
   courant=null;const k=connus.get(code);
-  $("#resultat").replaceChildren(k?el("div",{class:"fiche"},el("div",{class:"identite"},image(k.image,"photo",""),el("div",{},el("h2",{class:"nom"},k.nom),el("p",{class:"doux"},"Calcul de la note…")))):el("p",{},"Recherche du produit…"));
+  $("#resultat").replaceChildren(k?el("div",{class:"fiche"},el("div",{class:"identite"},image(k.image,"photo",""),el("div",{},el("h2",{class:"nom"},k.nom))),cadran()):el("p",{},"Recherche du produit…"));
   try{
     const r=await lire(`${API}api/v2/product/${code}.json?fields=${CHAMPS}`);if(n!==tour)return;
     const p=r?.product;
-    if(!p||r.status===0){$("#resultat").replaceChildren(el("div",{class:"fiche"},el("h2",{},"Produit absent de la base"),el("p",{},`Aucune fiche pour le code ${code}. Vérifie les chiffres, ou ajoute le produit sur Open Food Facts pour aider tout le monde.`),el("div",{class:"actions"},el("a",{href:"#scanner"},"Scanner un autre produit"),el("a",{href:`https://fr.openfoodfacts.org/produit/${code}`,rel:"noopener"},"Voir sur Open Food Facts"))));return}
-    p.code=code;p.ref=await referenceCiqual(p);if(n!==tour)return;courant={p,pool:null,photos:new Map()};vus.set(code,courant);afficher();courant.temps=(performance.now()-t0)/1000;enregistrer();
+    if(!p||r.status===0){$("#resultat").replaceChildren(el("div",{class:"fiche"},el("h2",{},"Produit absent de la base"),el("p",{},`Aucune fiche pour le code ${code}. Vérifie les chiffres, ou ajoute le produit sur Open Food Facts pour aider tout le monde.`),el("div",{class:"actions"},el("a",{class:"bouton",href:"#scanner"},"Scanner un autre produit"),el("a",{href:`https://fr.openfoodfacts.org/produit/${code}`,rel:"noopener"},"Voir sur Open Food Facts"))));return}
+    p.code=code;p.ref=await referenceCiqual(p);if(n!==tour)return;courant={p,pool:null,photos:new Map(),t0:performance.now()};vus.set(code,courant);afficher();courant.temps=(performance.now()-t0)/1000;enregistrer();
   }catch(e){if(n===tour)$("#resultat").replaceChildren(el("div",{class:"fiche"},el("p",{},e.message),el("button",{class:"fort",onclick:()=>ouvrir(code)},"Réessayer")))}
 }
 function enregistrer(){
@@ -128,18 +142,18 @@ function afficher(){
     el("div",{class:"actions"},el("a",{class:"discret",href:`https://fr.openfoodfacts.org/produit/${p.code}`,rel:"noopener"},"Fiche Open Food Facts")));
   if(!base){const nova=+p.nova_group,add=(p.additives_tags||[]).map(codeAdditif).filter(Boolean);
     z.replaceChildren(...[alerte,el("div",{class:"fiche"},identite,el("h2",{},"Pas de note pour ce produit"),el("p",{},nutriscoreDe(p).raison),nova?el("p",{},`Transformation : groupe Nova ${nova} sur 4.`):null,add.length?el("p",{},`Additifs déclarés : ${[...new Set(add)].map(x=>"E"+x).join(", ")}.`):null),pied].filter(Boolean));return}
-  const r=detail==="base"?base:mien,etq=(t,x,c)=>el("div",{class:"etiquette "+c},el("span",{},t),el("b",{},(x.estime.length?"≈":"")+x.note),el("sup",{},"/100")),corps=[];
-  for(const b of r.blocs){
-    corps.push(el("tr",{class:"titre"},el("td",{},NOMS[b.cle],b.note?el("small",{},b.note):null),el("td",{},`${nb(b.points)} / ${nb(b.max)}`)));
-    for(const l of b.lignes)corps.push(el("tr",{},el("td",{},l.nom,l.raison?el("small",{},l.raison):null),el("td",{class:l.perte?"moins":"zero"},l.perte?`−${nb(l.perte)}`:"0")));
-  }
-  if(r.plafond)corps.push(el("tr",{class:"titre"},el("td",{},"Mode strict",el("small",{},"Plafond de 59 pour un produit ultra-transformé")),el("td",{class:"moins"},`−${nb(r.plafond)}`)));
-  corps.push(el("tr",{class:"total"},el("td",{},"Note, arrondie"),el("td",{},`${r.note} / 100`)));
+  const r=detail==="base"?base:mien,corps=r.blocs.map(b=>el("details",{class:"critere",...(ouverts.has(b.cle)?{open:""}:{}),ontoggle:e=>e.target.open?ouverts.add(b.cle):ouverts.delete(b.cle)},
+    el("summary",{},el("span",{class:"haut"},el("span",{},NOMS[b.cle]),el("span",{},`${nb(b.points)} / ${nb(b.max)}`)),jauge(b.points,b.max)),
+    b.note?el("p",{class:"doux"},b.note):null,
+    b.lignes.length?el("table",{class:"ticket"},el("tbody",{},...b.lignes.map(l=>el("tr",{},el("td",{},l.nom,l.raison?el("small",{},l.raison):null),el("td",{class:l.perte?"moins":"zero"},l.perte?`−${nb(l.perte)}`:"0"))))):null));
+  if(r.plafond)corps.push(el("p",{class:"total"},el("span",{},"Mode strict, plafond de 59"),el("span",{class:"moins"},`−${nb(r.plafond)}`)));
+  corps.push(el("p",{class:"total"},el("span",{},"Note, arrondie"),el("span",{},`${r.note} / 100`)));
   const onglet=(k,t)=>el("button",{"aria-pressed":String(detail===k),onclick:()=>{detail=k;afficher()}},t);
-  const tete=el("div",{class:"fiche"},identite,el("div",{class:"etiquettes"},etq("Ma note",mien,""),etq("Note de base",base,"second")),
+  const tete=el("div",{class:"fiche tete p-"+palier(mien.note)},identite,cadran(mien,courant.t0),
+    el("p",{class:"seconde"},mien.note===base.note?"Identique à la note de base":`Avec tes réglages. Note de base : ${base.note}/100`),
     base.estime.length?el("p",{class:"estime"},`Note estimée. Donnée absente ou remplacée : ${base.estime.join(" ; ")}.`):null,
     base.partielle.length?el("p",{},`Note partielle : donnée absente pour « ${base.partielle.map(k=>NOMS[k]).join(" », « ")} ».`):null);
-  const ticket=el("div",{class:"fiche"},el("h2",{},"Où partent les points"),el("div",{class:"onglets"},onglet("base","Note de base"),onglet("mien","Ma note")),el("table",{class:"ticket"},el("tbody",{},...corps)));
+  const ticket=el("div",{class:"fiche"},el("h2",{},"Où partent les points"),el("div",{class:"onglets"},onglet("mien","Ma note"),onglet("base","Note de base")),...corps);
   let alt=null;
   if(mien.note<60){
     alt=el("div",{class:"fiche"},el("h2",{},"Mieux notés dans le même rayon"));
@@ -151,7 +165,7 @@ function afficher(){
   }
   z.replaceChildren(...[alerte,tete,alt,ticket,pied].filter(Boolean));
 }
-function lien(q,note,sous,garde){const img=q.image_front_small_url||q.image;connus.set(String(q.code),{nom:q.nom||nomDe(q),image:img});return el("a",{href:"#produit-"+q.code},image(img,"vignette","",garde),note!=null?el("span",{class:"mini"},String(note)):null,el("span",{},q.nom||nomDe(q),el("br"),el("span",{class:"doux"},sous??[texte(q.brands),texte(q.quantity)].filter(Boolean).join(", "))))}
+function lien(q,note,sous,garde){const img=q.image_front_small_url||q.image;connus.set(String(q.code),{nom:q.nom||nomDe(q),image:img});return el("a",{href:"#produit-"+q.code},image(img,"vignette","",garde),note!=null?el("span",{class:"mini p-"+(/\d/.test(note)?palier(+String(note).replace("≈","")):0)},String(note)):null,el("span",{},q.nom||nomDe(q),el("br"),el("span",{class:"doux"},sous??[texte(q.brands),texte(q.quantity)].filter(Boolean).join(", "))))}
 
 /* ---- Recherche par nom ---- */
 let essai=0;
@@ -163,16 +177,18 @@ $("#recherche").onsubmit=async e=>{e.preventDefault();$("#mots").blur();const n=
     z.replaceChildren(ul,plus)}
   catch(x){if(n===essai)z.replaceChildren(el("p",{},x.message))}};
 
+$(".puces").onclick=e=>{const b=e.target.closest("button");if(b){$("#mots").value=b.textContent;$("#recherche").requestSubmit()}};
+
 /* ---- Historique ---- */
 function afficherHisto(){
   const z=$("#liste"),iphone=/iPhone|iPad/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1;
   const conseil=iphone&&!navigator.standalone?el("p",{class:"message info"},"Tu utilises l'application dans le navigateur. Pour garder ton historique, touche « Partager », puis « Sur l'écran d'accueil », et ouvre-la toujours depuis son icône. En navigation privée, l'historique s'efface à la fermeture."):"";
-  if(!histo.length)return z.replaceChildren(conseil,el("p",{},"Les produits que tu scannes apparaîtront ici."),el("a",{href:"#scanner"},"Scanner un produit"));
+  if(!histo.length)return z.replaceChildren(conseil,el("div",{class:"fiche vide"},el("p",{},"Les produits que tu scannes apparaîtront ici."),el("a",{href:"#scanner"},"Scanner un produit")));
   let sur=false;
   const vider=el("button",{class:"discret",onclick:()=>{if(!sur){sur=true;vider.textContent="Confirmer : tout effacer";return}histo=[];ecrireMem("historique",histo);afficherHisto()}},"Tout effacer");
   const copier=el("button",{onclick:async()=>{const t=histo.map(h=>[h.code,h.nom,h.note==null?"note impossible":(h.estime?"≈":"")+h.note+"/100",h.temps!=null?nb(h.temps)+" s":"",h.alt!=null?h.alt+" alternatives":"","confiance "+(h.confiance||"?")].filter(Boolean).join(" ; ")).join("\n");
     try{await navigator.clipboard.writeText(t);copier.textContent="Résultats copiés"}catch{copier.textContent="Copie refusée par le navigateur"}setTimeout(()=>copier.textContent="Copier mes résultats",2500)}},"Copier mes résultats");
-  z.replaceChildren(conseil,el("ul",{class:"liste"},...histo.map(h=>el("li",{},lien(h,h.note==null?"–":(h.estime?"≈":"")+h.note,[h.marque,new Date(h.date).toLocaleDateString("fr-FR",{day:"numeric",month:"long"})].filter(Boolean).join(", ")),el("button",{class:"discret","aria-label":"Retirer "+h.nom,onclick:()=>{histo=histo.filter(x=>x.code!==h.code);ecrireMem("historique",histo);afficherHisto()}},"Retirer")))),el("div",{class:"actions"},copier,vider));
+  z.replaceChildren(conseil,el("ul",{class:"liste"},...histo.map(h=>el("li",{},lien(h,h.note==null?"–":(h.estime?"≈":"")+h.note,[h.marque,new Date(h.date).toLocaleDateString("fr-FR",{day:"numeric",month:"long"})].filter(Boolean).join(", ")),el("button",{class:"retirer","aria-label":"Retirer "+h.nom,onclick:()=>{histo=histo.filter(x=>x.code!==h.code);ecrireMem("historique",histo);afficherHisto()}},croix())))),el("div",{class:"actions"},copier,vider));
 }
 
 /* ---- Caméra ---- */
@@ -210,8 +226,8 @@ $("#saisie").onsubmit=e=>{e.preventDefault();const c=$("#code").value.replace(/\
 
 /* ---- Réglages ---- */
 const garder=()=>{detail="mien";ecrireMem("reglages",{reg,strict})};
-for(const k in reg){const s=el("select",{id:"r-"+k},...(k==="nutrition"?[1,2]:[0,1,2]).map(i=>el("option",{value:i},["Ignorer","Normal","Important"][i])));s.value=reg[k];s.onchange=()=>{reg[k]=+s.value;garder()};$("#reglages").append(el("fieldset",{},el("legend",{},el("label",{for:"r-"+k},NOMS[k])),s))}
-const montrerReglages=()=>{for(const k in reg)$("#r-"+k).value=reg[k];$("#strict").checked=strict};montrerReglages();$("#strict").onchange=e=>{strict=e.target.checked;garder()};
+for(const k in reg)$("#reglages").append(el("fieldset",{},el("legend",{},NOMS[k]),el("div",{class:"choix"},...(k==="nutrition"?[1,2]:[0,1,2]).map(i=>el("label",{},el("input",{type:"radio",name:"r-"+k,value:i,onchange:()=>{reg[k]=i;garder()}}),el("span",{},["Ignorer","Normal","Important"][i]))))));
+const montrerReglages=()=>{for(const k in reg)$(`[name=r-${k}][value="${reg[k]}"]`).checked=true;$("#strict").checked=strict};montrerReglages();$("#strict").onchange=e=>{strict=e.target.checked;garder()};
 
 /* ---- Navigation ---- */
 let annonce="",vueAvant="";const positions={};history.scrollRestoration="manual";

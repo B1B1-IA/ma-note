@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: https://images.openfoodfacts.org https://images.openfoodfacts.net; connect-src 'self' https://world.openfoodfacts.org https://search.openfoodfacts.org https://data.economie.gouv.fr; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="theme-color" content="#14213d">
+<meta name="theme-color" content="#eef2f6">
 <meta name="description" content="Note sur 100 des produits alimentaires, point par point, avec des alternatives mieux notées.">
 <title>Ma note alimentaire</title>
 <link rel="preconnect" href="https://images.openfoodfacts.org">
@@ -13,6 +13,7 @@
 <link rel="icon" href="icone-180.png">
 <link rel="apple-touch-icon" href="icone-180.png">
 <meta name="apple-mobile-web-app-title" content="Ma note">
+<link rel="preload" href="bricolage.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -23,7 +24,7 @@
 <h1>Scanne un produit</h1>
 <div class="viseur" id="viseur">
 <video id="video" playsinline muted hidden></video>
-<div class="cadre" aria-hidden="true"></div>
+<svg class="cadre" viewBox="0 0 300 150" aria-hidden="true"><path d="M4 34V20A16 16 0 0 1 20 4H40M260 4H280A16 16 0 0 1 296 20V34M296 116V130A16 16 0 0 1 280 146H260M40 146H20A16 16 0 0 1 4 130V116" fill="none" stroke="#ffd400" stroke-width="6" stroke-linecap="round"/><path class="barres" d="M54 38h3v74h-3zM60 38h2v74h-2zM66 38h5v74h-5zM74 38h2v74h-2zM81 38h3v74h-3zM87 38h4v74h-4zM95 38h2v74h-2zM100 38h3v74h-3zM108 38h2v74h-2zM113 38h5v74h-5zM122 38h3v74h-3zM128 38h2v74h-2zM135 38h4v74h-4zM142 38h2v74h-2zM148 38h3v74h-3zM154 38h3v74h-3zM162 38h2v74h-2zM167 38h5v74h-5zM176 38h2v74h-2zM181 38h3v74h-3zM189 38h4v74h-4zM196 38h2v74h-2zM202 38h3v74h-3zM208 38h2v74h-2zM215 38h5v74h-5zM223 38h3v74h-3zM230 38h2v74h-2zM235 38h4v74h-4z" fill="#fff"/></svg>
 <button id="camera" class="fort">Ouvrir la caméra</button>
 </div>
 <p class="doux" id="aide">Place le code-barres dans le cadre. La note s'affiche toute seule.</p>
@@ -39,7 +40,7 @@
 <label for="mots">Nom ou marque</label>
 <div class="ligne"><input id="mots" type="search" autocomplete="off" maxlength="80" placeholder="yaourt nature"><button class="fort">Chercher</button></div>
 </form>
-<div id="trouves"></div>
+<div id="trouves"><p class="doux">Quelques idées pour commencer</p><div class="puces"><button type="button">Yaourt nature</button><button type="button">Pâte à tartiner</button><button type="button">Jambon</button><button type="button">Céréales</button><button type="button">Pain de mie</button></div></div>
 </section>
 
 <section class="vue" id="v-produit" hidden><div id="resultat"></div></section>
@@ -54,15 +55,17 @@
 <p>Choisis ce qui compte pour toi. « Ma note » change, la note de base reste la même pour tout le monde.</p>
 <div class="fiche"><div id="reglages"></div>
 <label class="case"><input type="checkbox" id="strict"><span>Mode strict<br><span class="doux">Un produit ultra-transformé ne dépasse jamais 59/100 dans ma note.</span></span></label></div>
-<h2>D'où viennent les notes</h2>
+<div class="fiche"><h2>D'où viennent les notes</h2>
 <p>Les données et les photos viennent d'<a href="https://fr.openfoodfacts.org" rel="noopener">Open Food Facts</a>, une base ouverte remplie par des bénévoles (données sous licence ODbL, photos sous licence CC BY-SA). En cas de doute, l'emballage fait foi.</p>
 <p>L'application croise ces données avec deux sources officielles : la table Ciqual 2025 de l'<a href="https://ciqual.anses.fr" rel="noopener">Anses</a>, qui donne la composition moyenne des aliments, et <a href="https://rappel.conso.gouv.fr" rel="noopener">RappelConso</a>, qui publie les rappels de produits. Le signe ≈ indique une note estimée.</p>
 <p>Les poids et les points retirés sont des choix de l'auteur, appuyés sur le Nutri-Score, la classification Nova et des avis de l'Anses, de l'EFSA et de l'OMS. Ce n'est pas un avis médical. Application conçue avec l'aide d'une IA.</p>
-<h2>Tes données</h2>
+</div>
+<div class="fiche"><h2>Tes données</h2>
 <p>Ton historique et tes réglages restent sur ce téléphone. Les codes scannés et les mots cherchés sont envoyés à Open Food Facts pour trouver les produits. Les codes sont aussi envoyés à RappelConso, le service public des rappels. L'image de la caméra n'est ni envoyée ni enregistrée.</p>
+</div>
 </section>
 </main>
-<nav aria-label="Menu"><a href="#scanner">Scanner</a><a href="#rechercher">Rechercher</a><a href="#historique">Historique</a><a href="#reglages">Réglages</a></nav>
+<nav aria-label="Menu"><a href="#scanner"><svg class="trait" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M8 8v8M12 8v8M16 8v8"/></svg>Scanner</a><a href="#rechercher"><svg class="trait" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M16 16l5 5"/></svg>Rechercher</a><a href="#historique"><svg class="trait" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v5h5M4.5 9a8.5 8.5 0 1 1-1 5M12 8v5l3 2"/></svg>Historique</a><a href="#reglages"><svg class="trait" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9M18 7h3M12 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M3 17h3M12 17h9M6 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/></svg>Réglages</a></nav>
 <script src="bareme.js"></script>
 <script src="app.js"></script>
 </body>
