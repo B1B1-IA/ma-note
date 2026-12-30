@@ -4,6 +4,7 @@ function el(t,a={},...e){const n=document.createElement(t);for(const[k,v]of Obje
 // Paliers d'affichage. 60 est le seuil validé ; 80 et 40 ne servent qu'à la couleur et au mot.
 const palier=n=>n>=80?4:n>=60?3:n>=40?2:1,VERDICTS=["","À limiter","Moyen","Bon","Très bon"];
 function svg(t,a={},...e){const n=document.createElementNS("http://www.w3.org/2000/svg",t);for(const[k,v]of Object.entries(a))n.setAttribute(k,v);n.append(...e);return n}
+const approx=r=>r.estime.length+r.partielle.length>0;
 function cadran(r,t0){
   const pos=(v,d)=>{const a=Math.PI*(1-v/100);return[150+d*Math.cos(a),150-d*Math.sin(a)].map(x=>x.toFixed(1))},s=svg("svg",{viewBox:"0 0 300 158","aria-hidden":"true"});
   for(let v=0;v<=100;v+=2.5){const[x1,y1]=pos(v,v%20?122:114),[x2,y2]=pos(v,132);s.append(svg("line",{x1,y1,x2,y2,class:"g"+(r&&v<=r.note?" plein":"")}))}
@@ -11,7 +12,7 @@ function cadran(r,t0){
   if(r){const g=svg("path",{d:"M146 150L149 66h2L154 150zM140 150a10 10 0 1 1 20 0a10 10 0 1 1-20 0",class:"aiguille"});g.style.transform=`rotate(${r.note*1.8-90}deg)`;
     // Délai négatif : l'aiguille ne repart pas de zéro quand la fiche se met à jour.
     g.style.animationDelay=`${t0-performance.now()}ms`;s.append(g)}
-  return el("div",{class:"cadran"},s,r?el("div",{class:"lecture"},el("b",{},(r.estime.length?"≈":"")+r.note),el("small",{},"/100"),el("span",{class:"verdict"},VERDICTS[palier(r.note)])):el("p",{class:"doux"},"Calcul de la note…"));
+  return el("div",{class:"cadran"},s,r?el("div",{class:"lecture"},el("b",{},(approx(r)?"≈":"")+r.note),el("small",{},"/100"),el("span",{class:"verdict"},r.partielle.length?"Provisoire":VERDICTS[palier(r.note)])):el("p",{class:"doux"},"Calcul de la note…"));
 }
 const jauge=(x,max)=>{const f=max?Math.max(0,Math.min(1,x/max)):0;return svg("svg",{class:"jauge p-"+palier(f*100),"aria-hidden":"true"},svg("rect",{width:Math.max(3,f*100)+"%",height:"100%"}))};
 const croix=()=>svg("svg",{class:"trait",width:20,height:20,viewBox:"0 0 24 24","aria-hidden":"true"},svg("path",{d:"M6 6l12 12M18 6L6 18"}));
@@ -122,7 +123,7 @@ async function ouvrir(code){
 }
 function enregistrer(){
   const{p,temps,pool}=courant,r=noter(p,reg,strict);
-  noterHisto({code:p.code,nom:nomDe(p),marque:texte(p.brands),image:photoSure(p.image_front_small_url),note:r?r.note:null,estime:!!r?.estime.length,date:Date.now(),temps:temps??null,alt:r&&r.note<60&&pool?choisir(p,pool,reg,strict).length:null,confiance:controler(p).niveau});
+  noterHisto({code:p.code,nom:nomDe(p),marque:texte(p.brands),image:photoSure(p.image_front_small_url),note:r?r.note:null,partiel:!!r?.partielle.length,estime:!!r&&approx(r),date:Date.now(),temps:temps??null,alt:r&&r.note<60&&pool?choisir(p,pool,reg,strict).length:null,confiance:controler(p).niveau});
 }
 async function chercherAlternatives(etat){
   if(etat.pool||etat.enCours)return;etat.enCours=true;etat.erreur="";
@@ -149,12 +150,13 @@ function afficher(){
   if(r.plafond)corps.push(el("p",{class:"total"},el("span",{},"Mode strict, plafond de 59"),el("span",{class:"moins"},`−${nb(r.plafond)}`)));
   corps.push(el("p",{class:"total"},el("span",{},"Note, arrondie"),el("span",{},`${r.note} / 100`)));
   // Le choix commande le cadran et le détail ; les deux notes restent toujours visibles.
-  const onglet=(k,t,x)=>el("button",{"aria-pressed":String(detail===k),onclick:()=>{detail=k;courant.t0=performance.now();afficher()}},t,el("b",{},(x.estime.length?"≈":"")+x.note));
-  const tete=el("div",{class:"fiche tete p-"+palier(r.note)},identite,cadran(r,courant.t0),
+  const onglet=(k,t,x)=>el("button",{"aria-pressed":String(detail===k),onclick:()=>{detail=k;courant.t0=performance.now();afficher()}},t,el("b",{},(approx(x)?"≈":"")+x.note));
+  // Un critère inconnu ne retire aucun point : on prévient que la note est sans doute trop haute.
+  const manques=[...base.estime,...base.partielle.map(k=>`${NOMS[k].toLowerCase()} : ${k==="additifs"?"liste d'ingrédients absente":"degré de transformation inconnu"}, donc non compté`)];
+  const tete=el("div",{class:"fiche tete p-"+(r.partielle.length?0:palier(r.note))},identite,cadran(r,courant.t0),
     el("div",{class:"onglets"},onglet("mien","Ma note",mien),onglet("base","Note de base",base)),
     el("p",{class:"seconde"},detail==="base"?"La même pour tout le monde":"Calculée avec tes réglages"),
-    base.estime.length?el("div",{class:"estime"},el("b",{},"Note estimée : il manque des données sur la fiche"),el("ul",{},...base.estime.map(x=>el("li",{},x[0].toUpperCase()+x.slice(1)+".")))):null,
-    base.partielle.length?el("p",{},`Note partielle : donnée absente pour « ${base.partielle.map(k=>NOMS[k]).join(" », « ")} ».`):null);
+    manques.length?el("div",{class:"estime"},el("b",{},"Note estimée : il manque des données sur la fiche"),el("ul",{},...manques.map(x=>el("li",{},x[0].toUpperCase()+x.slice(1)+"."))),base.partielle.length?el("p",{},"Avec ces critères, la vraie note serait sans doute plus basse."):null):null);
   const ticket=el("div",{class:"fiche"},el("h2",{},"Où partent les points"),el("p",{class:"doux"},detail==="base"?"Détail de la note de base":"Détail de « Ma note »"),...corps);
   let alt=null;
   if(mien.note<60){
@@ -167,7 +169,7 @@ function afficher(){
   }
   z.replaceChildren(...[alerte,tete,alt,ticket,pied].filter(Boolean));
 }
-function lien(q,note,sous,garde){const img=q.image_front_small_url||q.image;connus.set(String(q.code),{nom:q.nom||nomDe(q),image:img});return el("a",{href:"#produit-"+q.code},image(img,"vignette","",garde),note!=null?el("span",{class:"mini p-"+(/\d/.test(note)?palier(+String(note).replace("≈","")):0)},String(note)):null,el("span",{},q.nom||nomDe(q),el("br"),el("span",{class:"doux"},sous??[texte(q.brands),texte(q.quantity)].filter(Boolean).join(", "))))}
+function lien(q,note,sous,garde){const img=q.image_front_small_url||q.image;connus.set(String(q.code),{nom:q.nom||nomDe(q),image:img});return el("a",{href:"#produit-"+q.code},image(img,"vignette","",garde),note!=null?el("span",{class:"mini p-"+(/\d/.test(note)&&!q.partiel?palier(+String(note).replace("≈","")):0)},String(note)):null,el("span",{},q.nom||nomDe(q),el("br"),el("span",{class:"doux"},sous??[texte(q.brands),texte(q.quantity)].filter(Boolean).join(", "))))}
 
 /* ---- Recherche par nom ---- */
 let essai=0;

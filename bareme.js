@@ -67,8 +67,12 @@ function nutriscoreDe(p){
   if(ns?.preparation==="prepared")return{raison:"Ce produit se prépare avant d'être mangé (soupe en sachet, poudre, sirop…) et la base n'indique pas les valeurs une fois préparé."};
   let d={...ns?.data};const estime=[];
   if(!tags.length){
-    if(!/\d\s*k?g\b/i.test(p.quantity||""))return{raison:"La base n'indique pas le type de produit : impossible de savoir s'il faut le noter comme une boisson ou comme un aliment."};
-    d={};estime.push("le type de produit, absent de la base : noté comme un aliment solide");
+    const n=p.nutriments||{},sec=(n.fat_100g||0)+(n.carbohydrates_100g||0)+(n.proteins_100g||0),q=p.quantity||"";
+    if(n.alcohol_100g>1.2)return{raison:`Le Nutri-Score officiel ne s'applique pas à cette famille de produits (${SANS_SCORE["en:alcoholic-beverages"]}).`};
+    // Une boisson contient rarement plus de 30 g de matière nutritive pour 100 g.
+    const boisson=sec<=30&&/\d\s*(cl|ml|l|litres?)\b/i.test(q),sur=sec>30||/\d\s*k?g\b/i.test(q);
+    d=boisson?{is_beverage:1}:{};
+    estime.push("type de produit absent de la fiche : "+(boisson?"noté comme une boisson, d'après sa quantité":sur?"noté comme un aliment, d'après sa composition ou son poids":"noté comme un aliment. Si c'est une boisson, la vraie note est plus basse"));
   }
   const v=valeursDe(p),manque=absents(p);
   if(manque.length>2)return{raison:`Il manque ${manque.length} des 7 valeurs du tableau nutritionnel : ${enumerer(manque)}. Au-delà de 2, la note ne serait pas fiable. Tu peux les ajouter sur Open Food Facts à partir de l'emballage.`};
