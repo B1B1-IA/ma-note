@@ -59,12 +59,13 @@ div.vignette{background:var(--fond)}
 .lecture b{font:750 4.6rem/.95 var(--titre);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 .lecture small{font:600 1.2rem var(--titre);color:var(--doux);margin-left:4px}
 .verdict{display:block;font:700 1.35rem/1.2 var(--titre);margin-top:6px}
-.seconde{text-wrap:balance;text-align:center;margin:12px 0 0}
+.seconde{text-wrap:balance;text-align:center;margin:10px 0 0}
 .estime{margin:14px 0 0}
 
 /* Détail des points */
 .onglets,.choix{display:flex;gap:4px;background:var(--fond);border-radius:14px;padding:4px}
-.onglets{margin:14px 0 8px}
+.onglets{margin:18px 0 0;background:#fffc}
+.onglets b{display:block;font:700 1.45rem/1.15 var(--titre);font-variant-numeric:tabular-nums}
 .onglets button{flex:1;border:0;background:none;border-radius:10px;padding:8px}
 .onglets button[aria-pressed=true]{background:var(--encre);color:#fff;font-weight:600}
 .critere{border-bottom:1px solid var(--trait)}

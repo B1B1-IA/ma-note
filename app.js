@@ -109,7 +109,7 @@ const image=(url,cls,alt,garde)=>{
   i.onload=()=>i.classList.remove("attente");i.onerror=()=>{i.onerror=()=>{const v=vide();garde?.set(cle,v);i.replaceWith(v)};i.src=u};
   i.src=`/.netlify/images?url=${encodeURIComponent(u)}&w=${cls==="photo"?400:174}`;garde?.set(cle,i);return i};
 async function ouvrir(code){
-  const n=++tour,t0=depart||performance.now();depart=0;message("");
+  const n=++tour,t0=depart||performance.now();depart=0;detail="mien";message("");
   if(vus.has(code)){courant=vus.get(code);courant.t0=performance.now();afficher();enregistrer();return}
   courant=null;const k=connus.get(code);
   $("#resultat").replaceChildren(k?el("div",{class:"fiche"},el("div",{class:"identite"},image(k.image,"photo",""),el("div",{},el("h2",{class:"nom"},k.nom))),cadran()):el("p",{},"Recherche du produit…"));
@@ -148,12 +148,14 @@ function afficher(){
     b.lignes.length?el("table",{class:"ticket"},el("tbody",{},...b.lignes.map(l=>el("tr",{},el("td",{},l.nom,l.raison?el("small",{},l.raison):null),el("td",{class:l.perte?"moins":"zero"},l.perte?`−${nb(l.perte)}`:"0"))))):null));
   if(r.plafond)corps.push(el("p",{class:"total"},el("span",{},"Mode strict, plafond de 59"),el("span",{class:"moins"},`−${nb(r.plafond)}`)));
   corps.push(el("p",{class:"total"},el("span",{},"Note, arrondie"),el("span",{},`${r.note} / 100`)));
-  const onglet=(k,t)=>el("button",{"aria-pressed":String(detail===k),onclick:()=>{detail=k;afficher()}},t);
-  const tete=el("div",{class:"fiche tete p-"+palier(mien.note)},identite,cadran(mien,courant.t0),
-    el("p",{class:"seconde"},mien.note===base.note?"Identique à la note de base":`Avec tes réglages. Note de base : ${base.note}/100`),
+  // Le choix commande le cadran et le détail ; les deux notes restent toujours visibles.
+  const onglet=(k,t,x)=>el("button",{"aria-pressed":String(detail===k),onclick:()=>{detail=k;courant.t0=performance.now();afficher()}},t,el("b",{},(x.estime.length?"≈":"")+x.note));
+  const tete=el("div",{class:"fiche tete p-"+palier(r.note)},identite,cadran(r,courant.t0),
+    el("div",{class:"onglets"},onglet("mien","Ma note",mien),onglet("base","Note de base",base)),
+    el("p",{class:"seconde"},detail==="base"?"La même pour tout le monde":"Calculée avec tes réglages"),
     base.estime.length?el("p",{class:"estime"},`Note estimée. Donnée absente ou remplacée : ${base.estime.join(" ; ")}.`):null,
     base.partielle.length?el("p",{},`Note partielle : donnée absente pour « ${base.partielle.map(k=>NOMS[k]).join(" », « ")} ».`):null);
-  const ticket=el("div",{class:"fiche"},el("h2",{},"Où partent les points"),el("div",{class:"onglets"},onglet("mien","Ma note"),onglet("base","Note de base")),...corps);
+  const ticket=el("div",{class:"fiche"},el("h2",{},"Où partent les points"),el("p",{class:"doux"},detail==="base"?"Détail de la note de base":"Détail de « Ma note »"),...corps);
   let alt=null;
   if(mien.note<60){
     alt=el("div",{class:"fiche"},el("h2",{},"Mieux notés dans le même rayon"));
