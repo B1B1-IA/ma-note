@@ -27,3 +27,7 @@ Installer l'application avant de scanner : sur iPhone, l'historique de Safari et
 ## Sources
 
 Données Open Food Facts (licence ODbL) et photos (licence CC BY-SA), table Ciqual 2025 (Anses), rappels RappelConso (DGCCRF). Lecteur de codes-barres : voir `LICENCES.txt`. Application conçue avec l'aide d'une IA (Claude).
+
+## Base des additifs
+
+`additifs.js` est produit par `outils/construire_additifs.py`, qui lit la taxonomie des additifs d'Open Food Facts (`taxonomies/additives.txt`, à placer dans `/tmp/add.txt`). Le niveau de risque est calculé par `niveauDe` dans `bareme.js`.

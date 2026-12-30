@@ -233,8 +233,12 @@ const garder=()=>{detail="mien";ecrireMem("reglages",{reg,strict})};
 for(const k in reg)$("#reglages").append(el("fieldset",{},el("legend",{},NOMS[k]),el("div",{class:"choix"},...(k==="nutrition"?[1,2]:[0,1,2]).map(i=>el("label",{},el("input",{type:"radio",name:"r-"+k,value:i,onchange:()=>{reg[k]=i;garder()}}),el("span",{},["Ignorer","Normal","Important"][i]))))));
 const montrerReglages=()=>{for(const k in reg)$(`[name=r-${k}][value="${reg[k]}"]`).checked=true;$("#strict").checked=strict};montrerReglages();$("#strict").onchange=e=>{strict=e.target.checked;garder()};
 
-$("#additifs").append(...Object.entries(NIVEAUX).filter(([k])=>k!=="inconnu").map(([k,n])=>el("details",{class:"critere"},el("summary",{},el("span",{class:"niveau p-"+n.palier},n.nom),el("span",{class:"doux"},n.regle[0].toUpperCase()+n.regle.slice(1))),
-  el("table",{class:"ticket"},el("tbody",{},...GROUPES.filter(g=>g.niveau===k).map(g=>el("tr",{},el("td",{},g.nom,el("small",{},g.codes.map(c=>"E"+c).join(", ")),el("small",{},g.raison)))))))));
+// La liste est longue : chaque niveau n'est dessiné qu'à l'ouverture.
+$("#additifs").append(...Object.entries(NIVEAUX).filter(([k])=>k!=="inconnu").map(([k,n])=>{
+  const l=Object.entries(ADDITIFS).filter(([,x])=>niveauDe(x)===k);
+  const remplir=e=>{if(e.target.open&&e.target.children.length<3)e.target.append(el("table",{class:"ticket"},el("tbody",{},...l.map(([c,x])=>el("tr",{},el("td",{},`E${c} ${x.e}`,...signauxDe(x).map(s=>el("small",{},s+".")),
+    x.u?el("small",{},el("a",{href:x.u,rel:"noopener"},"Avis de l'EFSA"+(x.y?` (${x.y})`:"")),x.j?`, dose journalière admissible : ${nb(x.j)} mg par kg`:""):null))))))};
+  return el("details",{class:"critere",ontoggle:remplir},el("summary",{},el("span",{class:"niveau p-"+n.palier},n.nom),el("span",{class:"doux"},`${l.length} additifs, ${n.regle}`)),el("p",{class:"doux"},n.critere))}));
 
 /* ---- Navigation ---- */
 let annonce="",vueAvant="";const positions={};history.scrollRestoration="manual";

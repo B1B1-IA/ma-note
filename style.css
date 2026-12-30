@@ -1,6 +1,7 @@
 @font-face{font-family:Bricolage;src:url(bricolage.woff2) format("woff2");font-weight:200 800;font-display:swap}
 :root{--fond:#eef2f6;--papier:#fff;--encre:#14213d;--doux:#52607a;--trait:#dbe3ec;--etiquette:#ffd400;--perte:#b3261e;--gain:#0b6b4f;
 --titre:Bricolage,"Avenir Next","Segoe UI",sans-serif;--ton:var(--doux);--teinte:#fff}
+.p-5{--ton:#7a5600;--teinte:#fbf0c4}
 /* Quatre paliers de verdict : la couleur est toujours doublée d'un mot ou d'un chiffre. */
 .p-4{--ton:#0f7348;--teinte:#dff3e7}.p-3{--ton:#4f7300;--teinte:#edf5d3}.p-2{--ton:#a84a08;--teinte:#fdecd2}.p-1{--ton:#b3261e;--teinte:#fce3e0}
 *{box-sizing:border-box}
@@ -140,6 +141,6 @@ nav a[aria-current] svg{background:var(--etiquette)}
 .attente{animation:attente 1.2s ease-in-out infinite alternate}
 @keyframes attente{from{background:#f4f7fa}to{background:#d9e1ea}}
 @media(prefers-reduced-motion:reduce){.attente,.aiguille{animation:none}.case input,.case input::after{transition:none}}
-.niveau{display:table;margin:0 0 4px;padding:2px 9px;border-radius:7px;background:var(--teinte);color:var(--ton);font-size:.82rem;font-weight:700}
+.niveau{display:block;width:fit-content;margin:0 0 4px;padding:2px 9px;border-radius:7px;background:var(--teinte);color:var(--ton);font-size:.82rem;font-weight:700}
 #additifs .ticket td:last-child{text-align:left;white-space:normal;padding-left:0;font-weight:600}
 .niveau.p-0{--teinte:#eef2f6}
