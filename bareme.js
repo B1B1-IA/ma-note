@@ -131,7 +131,10 @@ function noter(p,reg={},strict=false){
   const blocs=cles.map(k=>{const f=100*mult(k)/s;return{cle:k,max:POIDS[k]*f,points:c[k].points*f,note:c[k].note,lignes:c[k].lignes.map(l=>({...l,perte:l.perte*f}))}});
   let brut=blocs.reduce((t,b)=>t+b.points,0),plafond=0;
   if(strict&&+p.nova_group===4&&brut>59){plafond=brut-59;brut=59}
-  return{note:Math.round(brut),estime:nutriscoreDe(p).estime,blocs,plafond,partielle:Object.keys(POIDS).filter(k=>!c[k])};
+  // Fourchette : critères inconnus à zéro point, puis au maximum.
+  const partielle=Object.keys(POIDS).filter(k=>!c[k]&&mult(k)>0),x=partielle.reduce((t,k)=>t+POIDS[k]*mult(k),0),bas=100*cles.reduce((t,k)=>t+c[k].points*mult(k),0)/(s+x);
+  const plage=[bas,bas+100*x/(s+x)].map(n=>Math.round(strict&&+p.nova_group===4?Math.min(n,59):n));
+  return{note:Math.round(brut),estime:nutriscoreDe(p).estime,blocs,plafond,partielle,plage};
 }
 function controler(p,maintenant=Date.now()){
   const n=p.nutriments||{},v=k=>typeof n[k+"_100g"]==="number"?n[k+"_100g"]:null,r=[];

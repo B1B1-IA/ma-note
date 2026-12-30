@@ -151,12 +151,12 @@ function afficher(){
   corps.push(el("p",{class:"total"},el("span",{},"Note, arrondie"),el("span",{},`${r.note} / 100`)));
   // Le choix commande le cadran et le détail ; les deux notes restent toujours visibles.
   const onglet=(k,t,x)=>el("button",{"aria-pressed":String(detail===k),onclick:()=>{detail=k;courant.t0=performance.now();afficher()}},t,el("b",{},(approx(x)?"≈":"")+x.note));
-  // Un critère inconnu ne retire aucun point : on prévient que la note est sans doute trop haute.
-  const manques=[...base.estime,...base.partielle.map(k=>`${NOMS[k].toLowerCase()} : ${k==="additifs"?"liste d'ingrédients absente":"degré de transformation inconnu"}, donc non compté`)];
+  // Un critère inconnu est laissé de côté : on donne la fourchette possible.
+  const manques=[...base.estime,...r.partielle.map(k=>`${NOMS[k].toLowerCase()} : ${k==="additifs"?"liste d'ingrédients absente":"degré de transformation inconnu"}, donc non compté`)];
   const tete=el("div",{class:"fiche tete p-"+(r.partielle.length?0:palier(r.note))},identite,cadran(r,courant.t0),
     el("div",{class:"onglets"},onglet("mien","Ma note",mien),onglet("base","Note de base",base)),
     el("p",{class:"seconde"},detail==="base"?"La même pour tout le monde":"Calculée avec tes réglages"),
-    manques.length?el("div",{class:"estime"},el("b",{},"Note estimée : il manque des données sur la fiche"),el("ul",{},...manques.map(x=>el("li",{},x[0].toUpperCase()+x.slice(1)+"."))),base.partielle.length?el("p",{},"Avec ces critères, la vraie note serait sans doute plus basse."):null):null);
+    manques.length?el("div",{class:"estime"},el("b",{},"Note estimée : il manque des données sur la fiche"),el("ul",{},...manques.map(x=>el("li",{},x[0].toUpperCase()+x.slice(1)+"."))),r.partielle.length?el("p",{},`Selon ces critères, la vraie note serait entre ${r.plage[0]} et ${r.plage[1]}.`):null):null);
   const ticket=el("div",{class:"fiche"},el("h2",{},"Où partent les points"),el("p",{class:"doux"},detail==="base"?"Détail de la note de base":"Détail de « Ma note »"),...corps);
   let alt=null;
   if(mien.note<60){
