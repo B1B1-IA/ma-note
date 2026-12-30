@@ -40,11 +40,14 @@ async function moteurRecherche(q,options){
 // Le moteur de recherche range les mêmes données sous d'autres noms que la fiche produit.
 const convertir=(q,p)=>({...q,code:String(q.code),product_name:nomDe(q)==="Produit sans nom"?"":nomDe(q),brands:texte(q.brands),additives_tags:q.additives_tags||q.additives||[],labels_tags:q.labels_tags||q.labels||[],
   nutriscore:q.nutriscore||{"2023":{score:q.nutriscore_score,grade:q.nutriscore_grade,data:{...p.nutriscore?.["2023"]?.data,...q.nutriscore_data,components:{}}}}});
+// Les plus scannés d'abord, mais ceux dont le nom contient tous les mots passent devant.
+const simple=t=>t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+const pertinents=(l,q)=>{const m=simple(q).split(" "),n=x=>{const t=simple(nomDe(x)+" "+texte(x.brands)).split(/[^a-z0-9]+/);return m.filter(w=>t.some(y=>y.startsWith(w.replace(/s$/,"")))).length};return l.map(x=>[x,n(x)]).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,24)};
 async function chercher(mots){
   // La recherche accepte une syntaxe spéciale : on ne garde que les lettres et les chiffres.
   const q=mots.replace(/[^\p{L}\p{N}]+/gu," ").replace(/\b(AND|OR|NOT)\b/g,m=>m.toLowerCase()).trim(),champs="code,product_name,product_name_fr,brands,quantity,nutriscore_grade,image_front_small_url";
   if(q.length<2)throw Error("Tape au moins deux lettres du nom ou de la marque.");
-  try{return await moteurRecherche(`${q} countries:"en:france"`,`page_size=24&boost_phrase=true&fields=${champs},lang,selected_images`)}catch(e){if(/Trop de/.test(e.message))throw e}
+  try{return await moteurRecherche(`${q} countries:"en:france"`,`page_size=60&sort_by=-unique_scans_n&fields=${champs},lang,selected_images`).then(l=>pertinents(l,q))}catch(e){if(/Trop de/.test(e.message))throw e}
   // Ancien moteur, si le nouveau ne répond pas.
   const r=await lire(`${API}cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&tagtype_0=countries&tag_contains_0=contains&tag_0=france&page_size=24&fields=${champs}`);
   return r?.products||[];
@@ -87,7 +90,10 @@ const connus=new Map();
 const image=(url,cls,alt,garde)=>{
   const u=photoSure(url),cle=cls+u,vide=()=>el("div",{class:cls},cls==="photo"?"Pas de photo dans la base":"");
   if(!u)return vide();if(garde?.has(cle))return garde.get(cle);
-  const i=el("img",{class:cls,alt,decoding:"async"});i.onerror=()=>i.replaceWith(vide());i.src=u;garde?.set(cle,i);return i};
+  const i=el("img",{class:cls+" attente",alt,decoding:"async"});
+  // Photo réduite par Netlify, puis photo d'origine si ce service ne répond pas.
+  i.onload=()=>i.classList.remove("attente");i.onerror=()=>{i.onerror=()=>{const v=vide();garde?.set(cle,v);i.replaceWith(v)};i.src=u};
+  i.src=`/.netlify/images?url=${encodeURIComponent(u)}&w=${cls==="photo"?400:174}`;garde?.set(cle,i);return i};
 async function ouvrir(code){
   const n=++tour,t0=depart||performance.now();depart=0;message("");
   if(vus.has(code)){courant=vus.get(code);afficher();enregistrer();return}

@@ -1,0 +1,3 @@
+# Les photos passent par Netlify, qui les réduit et les garde en mémoire : le serveur d'Open Food Facts est parfois très lent.
+[images]
+  remote_images = ['https://images\.openfoodfacts\.(org|net)/.*']

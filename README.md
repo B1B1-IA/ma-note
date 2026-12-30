@@ -2,13 +2,9 @@
 
 Application web qui note les produits alimentaires sur 100, explique chaque point perdu et propose des alternatives.
 
-## Mettre en ligne avec GitHub Pages
+## Mise en ligne
 
-1. Créer un compte sur https://github.com. Le pseudo choisi sera visible dans l'adresse du site.
-2. Créer un dépôt public (« New repository »), par exemple `ma-note`.
-3. Dans le dépôt, choisir « Add file » puis « Upload files ». Déposer tous les fichiers de ce dossier, pas le dossier lui-même, puis valider avec « Commit changes ».
-4. Ouvrir « Settings », puis « Pages ». Choisir « Deploy from a branch », la branche `main`, le dossier `/ (root)`, puis « Save ».
-5. Après quelques minutes, le site répond à `https://b1b1-ia.github.io/ma-note/`.
+Le site https://lovefoods.netlify.app/ est publié par Netlify à chaque modification de la branche `main`. Chaque publication consomme des crédits de l'offre gratuite : regrouper les modifications.
 
 L'application ne fonctionne pas en ouvrant `index.html` directement : la caméra et la recherche exigent une adresse en https.
 
@@ -26,8 +22,8 @@ Installer l'application avant de scanner : sur iPhone, l'historique de Safari et
 - `ciqual.json` : moyennes officielles Anses (Ciqual 2025).
 - `style.css` : apparence.
 
-Pour publier une modification, déposer de nouveau le fichier changé avec « Upload files ».
+- `netlify.toml` : réduction et mise en mémoire des photos.
 
 ## Sources
 
-Données Open Food Facts (licence ODbL) et photos (licence CC BY-SA). Lecteur de codes-barres : voir `LICENCES.txt`. Application conçue avec l'aide d'une IA (Claude).
+Données Open Food Facts (licence ODbL) et photos (licence CC BY-SA), table Ciqual 2025 (Anses), rappels RappelConso (DGCCRF). Lecteur de codes-barres : voir `LICENCES.txt`. Application conçue avec l'aide d'une IA (Claude).

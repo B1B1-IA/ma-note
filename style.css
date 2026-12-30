@@ -75,3 +75,6 @@ nav{position:fixed;inset:auto 0 0;display:flex;justify-content:center;background
 nav a{flex:0 1 170px;color:#fff;text-align:center;text-decoration:none;padding:18px 2px;font-size:.92rem}
 nav a[aria-current]{background:var(--etiquette);color:var(--encre);font-weight:700}
 nav a:focus-visible{outline-offset:-4px;outline-color:#fff}
+.attente{animation:attente 1.2s ease-in-out infinite alternate}
+@keyframes attente{from{background:#f4f7fa}to{background:#d9e1ea}}
+@media(prefers-reduced-motion:reduce){.attente{animation:none}}
