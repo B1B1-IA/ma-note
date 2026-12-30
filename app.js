@@ -2,7 +2,7 @@ const API="https://world.openfoodfacts.org/",CHAMPS="code,product_name,product_n
 const $=s=>document.querySelector(s);
 function el(t,a={},...e){const n=document.createElement(t);for(const[k,v]of Object.entries(a))k==="class"?n.className=v:k.startsWith("on")?n.addEventListener(k.slice(2),v):n.setAttribute(k,v);n.append(...e.filter(x=>x!=null));return n}
 const nb=x=>x.toLocaleString("fr-FR",{maximumFractionDigits:1});
-const texte=x=>Array.isArray(x)?x.join(", "):typeof x==="string"?x:"";
+const texte=x=>Array.isArray(x)?x.join(", "):typeof x==="string"?x:x&&typeof x==="object"?texte(x.fr||x.main||Object.values(x)[0]):"";
 const nomDe=p=>texte(p.product_name_fr)||texte(p.product_name)||"Produit sans nom";
 const photoSure=u=>/^https:\/\/images\.openfoodfacts\.(org|net)\//.test(u||"")?u:"";
 function message(t,info){const m=$("#message");m.hidden=!t;m.textContent=t||"";m.classList.toggle("info",!!info);if(t)scrollTo(0,0)}
@@ -23,19 +23,34 @@ async function lire(url){
   catch(e){if(e.name==="AbortError")throw Error("La base met plus de 15 secondes à répondre. Réessaie dans quelques minutes.");if(e instanceof TypeError)throw Error("Connexion à Open Food Facts impossible. Vérifie ton accès à Internet, puis réessaie.");throw e}
   finally{clearTimeout(t)}
 }
+async function moteurRecherche(q,options){
+  const r=await lire(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&langs=fr&${options}`);
+  if(!Array.isArray(r?.hits))throw Error("La recherche d'Open Food Facts ne répond pas. Réessaie dans quelques minutes.");
+  return r.hits;
+}
+// Le moteur de recherche range les mêmes données sous d'autres noms que la fiche produit.
+const convertir=(q,p)=>({...q,code:String(q.code),product_name:nomDe(q)==="Produit sans nom"?"":nomDe(q),brands:texte(q.brands),additives_tags:q.additives_tags||q.additives||[],labels_tags:q.labels_tags||q.labels||[],
+  nutriscore:q.nutriscore||{"2023":{score:q.nutriscore_score,grade:q.nutriscore_grade,data:{...p.nutriscore?.["2023"]?.data,...q.nutriscore_data,components:{}}}}});
 async function chercher(mots){
   // La recherche accepte une syntaxe spéciale : on ne garde que les lettres et les chiffres.
   const q=mots.replace(/[^\p{L}\p{N}]+/gu," ").replace(/\b(AND|OR|NOT)\b/g,m=>m.toLowerCase()).trim(),champs="code,product_name,product_name_fr,brands,quantity,nutriscore_grade,image_front_small_url";
   if(q.length<2)throw Error("Tape au moins deux lettres du nom ou de la marque.");
-  try{const r=await lire(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(q+' countries_tags:"en:france"')}&langs=fr&page_size=24&boost_phrase=true&fields=${champs},lang,selected_images`);if(Array.isArray(r?.hits))return r.hits}catch(e){if(/Trop de/.test(e.message))throw e}
+  try{return await moteurRecherche(`${q} countries:"en:france"`,`page_size=24&boost_phrase=true&fields=${champs},lang,selected_images`)}catch(e){if(/Trop de/.test(e.message))throw e}
   // Ancien moteur, si le nouveau ne répond pas.
   const r=await lire(`${API}cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&tagtype_0=countries&tag_contains_0=contains&tag_0=france&page_size=24&fields=${champs}`);
   return r?.products||[];
 }
 async function alternatives(p){
   let pool=[];
-  // shortcut: 3 recherches au plus par produit, base dédiée à prévoir pour le grand public.
-  for(const c of(p.categories_tags||[]).slice(-3).reverse()){const r=await lire(`${API}api/v2/search?categories_tags=${encodeURIComponent(c)}&countries_tags=en:france&nutrition_grades_tags=${encodeURIComponent("a|b|c")}&sort_by=unique_scans_n&page_size=50&fields=${CHAMPS}`);pool=pool.concat((r?.products||[]).filter(q=>codeValide(String(q.code))));if(choisir(p,pool,reg,strict).length>=3)break}
+  const champs="code,product_name,product_name_fr,brands,quantity,nutriscore_grade,nutriscore_score,nutriscore_data,nutriments,nova_group,additives,additives_tags,labels,labels_tags,ingredients_text,last_modified_t,image_front_small_url,lang,selected_images";
+  // shortcut: 3 rayons au plus par produit, base dédiée à prévoir pour le grand public.
+  for(const c of(p.categories_tags||[]).slice(-3).reverse()){
+    let l;
+    try{l=(await moteurRecherche(`categories:"${c.replace(/["\\]/g,"")}" countries:"en:france" nutriscore_grade:(a OR b OR c)`,`page_size=50&sort_by=-unique_scans_n&fields=${champs}`)).map(q=>convertir(q,p))}
+    catch(e){if(/Trop de/.test(e.message))throw e;
+      l=(await lire(`${API}api/v2/search?categories_tags=${encodeURIComponent(c)}&countries_tags=en:france&nutrition_grades_tags=${encodeURIComponent("a|b|c")}&sort_by=unique_scans_n&page_size=50&fields=${CHAMPS}`))?.products||[]}
+    pool=pool.concat(l.filter(q=>codeValide(String(q.code))));if(choisir(p,pool,reg,strict).length>=3)break;
+  }
   return pool;
 }
 
