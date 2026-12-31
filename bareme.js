@@ -72,7 +72,10 @@ function valeursDe(p){
 }
 // Certaines fiches rangent les valeurs pour 100 g sous « produit préparé » (Kinder Bueno, par exemple) : on les remet à leur place.
 function completer(p){
-  const n=p.nutriments||{};if(Object.keys(VALEURS).some(k=>typeof n[VALEURS[k][1]+"_100g"]==="number"))return p;
+  const n=p.nutriments||{};
+  // Taille d'une portion en grammes, déduite des colonnes « par portion » et « pour 100 g ».
+  for(const k of["energy-kj","carbohydrates","proteins"])for(const s of["","_prepared"]){const a=n[k+s+"_serving"],c=n[k+s+"_100g"];if(!p.portion&&a>0&&c>0)p.portion=Math.round(1000*a/c)/10}
+  if(Object.keys(VALEURS).some(k=>typeof n[VALEURS[k][1]+"_100g"]==="number"))return p;
   p.nutriments={...n};for(const k in n)if(k.endsWith("_prepared_100g"))p.nutriments[k.replace("_prepared","")]=n[k];
   return p;
 }
@@ -90,14 +93,25 @@ function chercherValeur(p,k,v){
   return null;
 }
 const SANS_SCORE={"en:alcoholic-beverages":"les boissons alcoolisées","en:baby-foods":"l'alimentation pour bébé","en:baby-milks":"les laits pour bébé","en:chewing-gum":"les chewing-gums","en:food-additives":"les additifs vendus seuls","en:dietary-supplements":"les compléments alimentaires","en:meal-replacements":"les substituts de repas","en:salts":"le sel","en:spices":"les épices","en:sugar-substitutes":"les substituts de sucre","en:vinegars":"les vinaigres","en:non-food-products":"les produits non alimentaires"};
+// Plus de 30 g de matière sèche pour 100 g : ce n'est pas la boisson, c'est la poudre (chicorée, cacao, café soluble).
+const secDe=p=>{const n=p.nutriments||{};return(n.fat_100g||0)+(n.carbohydrates_100g||0)+(n.proteins_100g||0)};
+const enPoudre=p=>p.nutriscore?.["2023"]?.data?.is_beverage==1&&secDe(p)>30;
 // Rend le Nutri-Score fourni, ou le calcule, ou explique pourquoi c'est impossible.
 function nutriscoreDe(p){
   const ns=p.nutriscore?.["2023"],tags=p.categories_tags||[];
+  if(enPoudre(p)&&!ns.not_applicable_category){
+    const v=valeursDe(p),g=p.portion;
+    if(!(g>=1&&g<=60)||Object.keys(VALEURS).some(k=>v[k]===null))return{raison:"La fiche donne les valeurs de la poudre, pas de la boisson préparée, et la dose par tasse est inconnue."};
+    // 10 cl par portion : la dose que donne Leroux pour sa chicorée.
+    for(const k in VALEURS)v[k]*=g/100;v.fiber=(v.fiber||0)*g/100;
+    return{...calculerNutriscore(v,ns.data),valeurs:v,calcule:true,estime:[`valeurs : la fiche donne celles de la poudre. Note estimée pour la boisson prête, avec une portion de ${g.toLocaleString("fr-FR")} g dans 10 cl d'eau`]};
+  }
   if(typeof ns?.score==="number"&&ns.nutriscore_computed!==0)return{...ns,data:ns.data||{},estime:[]};
   const exempt=ns?.not_applicable_category;
   if(exempt)return{raison:`Le Nutri-Score officiel ne s'applique pas à cette famille de produits${SANS_SCORE[exempt]?` (${SANS_SCORE[exempt]})`:""}.`};
-  if(ns?.preparation==="prepared")return{raison:"Ce produit se prépare avant d'être mangé (soupe en sachet, poudre, sirop…) et la base n'indique pas les valeurs une fois préparé."};
-  let d={...ns?.data};const estime=[];
+  const prete=ns?.data?.is_beverage==1&&secDe(p)>0&&absents(p).length<=2;
+  if(ns?.preparation==="prepared"&&!prete)return{raison:"Ce produit se prépare avant d'être mangé (soupe en sachet, poudre, sirop…) et la base n'indique pas les valeurs une fois préparé."};
+  let d={...ns?.data};const estime=ns?.preparation==="prepared"?["valeurs : très diluées, donc considérées comme celles de la boisson prête"]:[];
   if(!tags.length){
     const n=p.nutriments||{},sec=(n.fat_100g||0)+(n.carbohydrates_100g||0)+(n.proteins_100g||0),q=p.quantity||"";
     if(n.alcohol_100g>1.2)return{raison:`Le Nutri-Score officiel ne s'applique pas à cette famille de produits (${SANS_SCORE["en:alcoholic-beverages"]}).`};
@@ -128,7 +142,7 @@ const estSnack=p=>(p.categories_tags||[]).includes("en:snacks");
 // Raison pour laquelle un produit ne peut pas dépasser 59, ou rien. 22,5 g : seuil « élevé en sucres » de l'étiquetage britannique (Food Standards Agency). 5 g pour les boissons : choix validé par Aubin, pour traiter tous les jus de la même façon.
 function borneDe(p,ns=nutriscoreDe(p)){
   if(ns.raison)return"";
-  const t=p.categories_tags||[],s=valeursDe(p).sugars,g=(ns.grade||"").toUpperCase(),boisson=ns.data.is_beverage==1;
+  const t=p.categories_tags||[],s=(ns.valeurs||valeursDe(p)).sugars,g=(ns.grade||"").toUpperCase(),boisson=ns.data.is_beverage==1;
   // Le sucre du lait est naturel : le lait nature n'est pas concerné. Les fruits secs et les aliments bruts non plus.
   const lait=t.includes("en:milks")&&s!==null&&s<=6;
   if(/^[CDE]$/.test(g)&&!lait&&(boisson||estSnack(p)))return`${boisson?"Boisson":"Snack"} de Nutri-Score ${g}`;
@@ -143,7 +157,7 @@ function criteres(p){
   const boisson=d.is_beverage==1,type=boisson?"boisson":d.is_fat_oil_nuts_seeds==1?"gras":"aliment";
   const pts=d.is_water==1?50:Math.round(interpole(ECHELLES[type],ns.score)),perdu=50-pts;
   const neg=(d.components?.negative||[]).filter(x=>x.points>0),part=repartir(perdu,neg.map(x=>x.points));
-  let lignes=neg.map((x,i)=>({nom:COMPOSANTS[x.id]||x.id,perte:part[i],raison:x.value!=null&&x.unit?`${enClair(x.id==="energy"?kcalDe(p)??+x.value:+x.value,x.unit)} pour 100 ${boisson?"ml":"g"}`:""})).filter(l=>l.perte);
+  let lignes=neg.map((x,i)=>({nom:COMPOSANTS[x.id]||x.id,perte:part[i],raison:x.value!=null&&x.unit?`${enClair(x.id==="energy"&&!ns.valeurs?kcalDe(p)??+x.value:+x.value,x.unit)} pour 100 ${boisson?"ml":"g"}`:""})).filter(l=>l.perte);
   if(perdu&&!lignes.length)lignes=[{nom:"Profil nutritionnel",perte:perdu,raison:"Détail absent de la base"}];
   c.nutrition={points:pts,lignes,note:`Nutri-Score ${(ns.grade||"?").toUpperCase()}`};
   if(p.ingredients_text||p.additives_tags?.length){
@@ -209,7 +223,8 @@ function controler(p,maintenant=Date.now()){
   r.push({ok:!!p.ingredients_text,texte:p.ingredients_text?"Liste d'ingrédients présente":"Liste d'ingrédients absente"});
   if(!lisible(p))r.push({ok:false,texte:`Liste d'ingrédients mal reconnue : ${p.unknown_ingredients_n} sur ${p.ingredients_n} inconnus de la base`});
   const ns=p.nutriscore?.["2023"];
-  if(typeof ns?.score==="number"&&ns.data?.components?.negative?.length&&ns.preparation!=="prepared"){const x=valeursDe(p);
+  if(enPoudre(p))r.push({ok:false,texte:"Valeurs de la poudre, et non de la boisson prête : note estimée"});
+  else if(typeof ns?.score==="number"&&ns.data?.components?.negative?.length&&ns.preparation!=="prepared"){const x=valeursDe(p);
     if(Object.keys(VALEURS).every(k=>x[k]!==null)){const s=calculerNutriscore(x,ns.data);r.push({ok:s.grade===ns.grade,texte:s.grade===ns.grade?"Nutri-Score recalculé par l'application : même lettre":`Nutri-Score recalculé par l'application : ${s.grade.toUpperCase()} au lieu de ${String(ns.grade).toUpperCase()}`})}}
   const ec=comparer(p).filter(l=>l.ecart).map(l=>l.nom.toLowerCase());
   if(p.ref)r.push({ok:!ec.length,texte:ec.length?`Loin de la moyenne officielle Ciqual pour : ${ec.join(", ")}. À vérifier sur l'emballage`:"Valeurs proches de la moyenne officielle Ciqual"});
@@ -244,7 +259,7 @@ const connues=p=>{const v=valeursDe(p),g=p.nutriments?.carbohydrates_100g;
 // Copie réduite d'une fiche, gardée dans l'historique pour recalculer la note sans réseau.
 function alleger(p){
   const cles=Object.values(VALEURS).map(v=>v[1]+"_100g"),garde=(o,f)=>Object.fromEntries(Object.entries(o||{}).filter(([k])=>f(k))),ns=p.nutriscore?.["2023"];
-  return{...garde(p,k=>["code","nova_group","additives_tags","labels_tags","categories_tags","ingredients_text","ingredients_n","unknown_ingredients_n","quantity","last_modified_t","ref"].includes(k)),
+  return{...garde(p,k=>["code","nova_group","additives_tags","labels_tags","categories_tags","ingredients_text","ingredients_n","unknown_ingredients_n","quantity","last_modified_t","ref","portion"].includes(k)),
     nutriments:garde(p.nutriments,k=>/_100g$/.test(k)&&!/_prepared/.test(k)),nutriments_estimated:garde(p.nutriments_estimated,k=>cles.includes(k)),nutriscore:ns?{"2023":ns}:undefined};
 }
 // Même photo sur le miroir officiel d'Open Food Facts chez Amazon : dossier du produit + numéro de la photo choisie, retrouvé par sa révision.
@@ -253,4 +268,11 @@ function miroirDe(p){
   const m=/\/images\/products\/([\d/]+)\/front_\w+\.(\d+)\.\d+\.jpg$/.exec(p.image_front_small_url||p.image_front_url||"");if(!m)return"";
   const s=p.selected_images?.front,l=Array.isArray(s)?s:Object.entries(p.images||{}).filter(([k])=>/^front_/.test(k)).map(x=>x[1]),i=(l.find(x=>String(x?.rev)===m[2])||l[0])?.imgid;
   return/^\d+$/.test(i)?`https://openfoodfacts-images.s3.eu-west-3.amazonaws.com/data/${m[1]}/${i}.400.jpg`:"";
+}
+// Rayon le plus probable d'une fiche sans rayon : ceux d'au moins la moitié des produits au nom proche, du plus large au plus précis.
+function rayonsCommuns(l){
+  const c=l.map(q=>q.categories_tags||q.categories||[]).filter(x=>x.length);if(c.length<3)return[];
+  const n=new Map();for(const x of c)for(const t of new Set(x))n.set(t,(n.get(t)||0)+1);
+  const rang=t=>{const p=c.filter(x=>x.includes(t)).map(x=>x.indexOf(t)/x.length);return p.reduce((a,b)=>a+b,0)/p.length};
+  return[...n].filter(([t,k])=>k>=c.length/2&&/^[a-z]{2}:[a-z0-9-]+$/.test(t)).map(x=>x[0]).sort((a,b)=>rang(a)-rang(b));
 }

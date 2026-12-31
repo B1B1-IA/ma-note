@@ -69,15 +69,22 @@ async function chercher(mots){
   return r?.products||[];
 }
 const CHAMPS_LISTE="code,product_name,product_name_fr,brands,quantity,nutriscore_grade,nutriscore_score,nutriscore_data,nutriments,ingredients_n,unknown_ingredients_n,nova_group,additives,additives_tags,labels,labels_tags,categories,categories_tags,ingredients_text,last_modified_t,image_front_small_url,lang,selected_images";
+// On retire les mots un par un depuis la fin : en français, le nom du produit vient en premier.
+async function devinerRayon(p){
+  for(let m=motsDe(nomDe(p)).slice(0,4);m.length;m=m.slice(0,-1)){
+    const t=rayonsCommuns(await moteurRecherche(`${m.join(" ")} countries:"en:france"`,"page_size=40&fields=code,categories"));if(t.length)return t}
+  return[];
+}
 async function alternatives(p){
-  let pool=[];const grades=/^(Boisson|Snack)/.test(borneDe(p))&&!estJus(p)?"a OR b":"a OR b OR c";
+  const pool=[];const grades=/^(Boisson|Snack)/.test(borneDe(p))&&!estJus(p)?"a OR b":"a OR b OR c";
   // shortcut: 3 rayons au plus par produit, base dédiée à prévoir pour le grand public.
-  for(const c of(p.categories_tags||[]).slice(-3).reverse()){
+  const connu=p.categories_tags?.length,rayons=connu?p.categories_tags:nomDe(p)==="Produit sans nom"?[]:await devinerRayon(p);pool.devine=!connu&&rayons.length>0;
+  for(const c of rayons.slice(-3).reverse()){
     let l;
     try{l=(await moteurRecherche(`categories:"${c.replace(/["\\]/g,"")}" countries:"en:france" nutriscore_grade:(${grades})`,`page_size=50&sort_by=-unique_scans_n&fields=${CHAMPS_LISTE}`)).map(q=>convertir(q,p))}
     catch(e){if(/Trop de/.test(e.message))throw e;
       l=(await lire(`${API}api/v2/search?categories_tags=${encodeURIComponent(c)}&countries_tags=en:france&nutrition_grades_tags=${encodeURIComponent("a|b|c")}&sort_by=unique_scans_n&page_size=50&fields=${CHAMPS}`))?.products||[]}
-    pool=pool.concat(l.filter(q=>codeValide(String(q.code))));if(choisir(p,pool,reg,strict).filter(({q})=>courantIci(q)).length>=3)break;
+    pool.push(...l.filter(q=>codeValide(String(q.code))));if(choisir(p,pool,reg,strict).filter(({q})=>courantIci(q)).length>=3)break;
   }
   return pool;
 }
@@ -178,6 +185,7 @@ function afficher(){
     alt=el("div",{class:"fiche"},el("h2",{},"Mieux notés dans le même rayon"));
     if(courant.pool){const a=choisir(p,courant.pool,reg,strict);
       alt.append(a.length?el("ul",{class:"liste"},...a.map(({q,r})=>el("li",{},lien(q,r.note,undefined,courant.photos)))):el("p",{},"Aucun produit mieux noté trouvé dans ce rayon."));
+      if(a.length&&courant.pool.devine)alt.append(el("p",{class:"doux"},"La fiche n'indique pas de rayon : il est deviné d'après le nom du produit."));
       if(a.length&&a.length<3)alt.append(el("p",{class:"doux"},"La base contient moins de 3 alternatives fiables pour ce rayon."));
     }else if(courant.erreur)alt.append(el("p",{},courant.erreur),el("button",{onclick:()=>{chercherAlternatives(courant);afficher()}},"Relancer la recherche"));
     else{alt.append(el("p",{},"Recherche des alternatives…"));chercherAlternatives(courant)}
