@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: https://images.openfoodfacts.org https://images.openfoodfacts.net https://openfoodfacts-images.s3.eu-west-3.amazonaws.com; connect-src 'self' https://world.openfoodfacts.org https://search.openfoodfacts.org https://data.economie.gouv.fr; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: https://images.openfoodfacts.org https://images.openfoodfacts.net https://images.openbeautyfacts.org https://openfoodfacts-images.s3.eu-west-3.amazonaws.com; connect-src 'self' https://world.openfoodfacts.org https://world.openbeautyfacts.org https://world.openproductsfacts.org https://world.openpetfoodfacts.org https://search.openfoodfacts.org https://data.economie.gouv.fr; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#f2f2f7">
-<meta name="description" content="Note sur 100 des produits alimentaires, point par point, avec des alternatives mieux notées.">
+<meta name="description" content="Note sur 100 des aliments et des cosmétiques, point par point, avec des alternatives mieux notées.">
 <title>Ma note alimentaire</title>
 <link rel="preconnect" href="https://images.openfoodfacts.org">
 <link rel="preconnect" href="https://openfoodfacts-images.s3.eu-west-3.amazonaws.com">
@@ -30,6 +30,7 @@
 <button id="camera" class="fort">Ouvrir la caméra</button>
 </div>
 <p class="doux" id="aide">Place le code-barres dans le cadre. La note s'affiche toute seule.</p>
+<p class="doux">Aliment ou cosmétique : l'appli le reconnaît toute seule.</p>
 <form id="saisie" novalidate>
 <label for="code">Ou tape les chiffres du code-barres</label>
 <div class="ligne"><input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="3017620422003"><button class="fort">Noter</button></div>
@@ -38,6 +39,7 @@
 
 <section class="vue" id="v-rechercher" hidden>
 <h1>Cherche un produit</h1>
+<div class="choix" id="type" role="group" aria-label="Type de produit"><label><input type="radio" name="type" value="aliments" checked><span>Aliments</span></label><label><input type="radio" name="type" value="cosmetiques"><span>Cosmétiques</span></label></div>
 <form id="recherche" novalidate>
 <label for="mots">Nom ou marque</label>
 <div class="ligne"><input id="mots" type="search" autocomplete="off" maxlength="80" placeholder="yaourt nature"><button class="fort">Chercher</button></div>
@@ -56,21 +58,27 @@
 
 <section class="vue" id="v-reglages" hidden>
 <h1>Mes réglages</h1>
-<p>Choisis ce qui compte pour toi. « Ma note » change, la note de base reste la même pour tout le monde.</p>
+<p>Choisis ce qui compte pour toi dans les aliments. « Ma note » change, la note de base reste la même pour tout le monde.</p>
 <div class="fiche"><div id="reglages"></div>
 <label class="case"><input type="checkbox" id="strict"><span>Mode strict<br><span class="doux">Un produit ultra-transformé ne dépasse jamais 59/100 dans ma note.</span></span></label></div>
 <div class="fiche"><h2>Classement des additifs</h2>
 <div id="additifs"></div>
 <details class="critere"><summary>Comment ils sont classés</summary><p>Une même règle classe les 328 additifs de la base, à partir de signaux tirés de sources reconnues : liste européenne, avis de l'EFSA et de l'Anses, CIRC et OMS, études de la cohorte NutriNet-Santé. Une association observée dans une étude ne prouve pas une cause, et un additif autorisé reste considéré comme acceptable aux doses prévues.</p></details></div>
+<div class="fiche"><h2>Comment un cosmétique est noté</h2>
+<p>Chaque produit part de 100 points. Ce barème est séparé de celui des aliments, et tes réglages alimentaires ne le changent pas.</p>
+<div id="cosmetiques"></div>
+<details class="critere"><summary>Deux exceptions</summary><p>Le fluor des dentifrices ne retire rien : il protège des caries.</p><p>L'acide salicylique retire 8 points, alors que le comité scientifique européen l'a jugé sûr aux doses autorisées en 2023.</p></details>
+<details class="critere"><summary>Ce que la note ne dit pas</summary><p>L'emballage ne donne pas les quantités : la note signale des ingrédients à éviter, pas un danger prouvé. Elle ne dit rien de l'efficacité. Avec moins de 3 ingrédients connus, il n'y a pas de note.</p></details>
+<details class="critere"><summary>Sources du classement</summary><p>Le règlement européen des cosmétiques (1223/2009) et sa base <a href="https://ec.europa.eu/growth/tools-databases/cosing/" rel="noopener">CosIng</a>, les <a href="https://edlists.org/the-ed-lists" rel="noopener">listes de perturbateurs endocriniens</a> des autorités européennes, la liste de 28 substances à examiner publiée en 2019 par la Commission européenne et les avis de son comité scientifique.</p></details></div>
 <div class="fiche"><h2>D'où viennent les notes</h2>
-<p>Les données et les photos viennent d'<a href="https://fr.openfoodfacts.org" rel="noopener">Open Food Facts</a>, une base ouverte remplie par des bénévoles (données sous licence ODbL, photos sous licence CC BY-SA). En cas de doute, l'emballage fait foi.</p>
+<p>Les données et les photos viennent d'<a href="https://fr.openfoodfacts.org" rel="noopener">Open Food Facts</a> pour les aliments et d'<a href="https://fr.openbeautyfacts.org" rel="noopener">Open Beauty Facts</a> pour les cosmétiques, deux bases ouvertes remplies par des bénévoles (données sous licence ODbL, photos sous licence CC BY-SA). En cas de doute, l'emballage fait foi.</p>
 <p>Ce n'est pas un avis médical.</p>
 <details class="critere"><summary>Sources officielles</summary><p>L'application croise ces données avec deux sources officielles : la table Ciqual 2025 de l'<a href="https://ciqual.anses.fr" rel="noopener">Anses</a>, qui donne la composition moyenne des aliments, et <a href="https://rappel.conso.gouv.fr" rel="noopener">RappelConso</a>, qui publie les rappels de produits. Le signe ≈ indique une note estimée. Deux nombres, comme 17–62, indiquent qu'il manque des données : la vraie note est entre les deux.</p></details>
 <details class="critere"><summary>Quand la note est limitée</summary><p>Une boisson ou un snack de Nutri-Score C, D ou E ne dépasse jamais 59/100. Une boisson à plus de 5 g de sucres pour 100 ml non plus, jus de fruits compris ; seul un pur jus bio, sans additif, peut monter jusqu'à 64. Le lait nature n'est pas concerné. Un aliment à plus de 22,5 g de sucres pour 100 g non plus, sauf les fruits secs et les aliments bruts : c'est le seuil « élevé en sucres » de l'étiquetage britannique. Un aliment à plus de 10 g de graisses saturées pour 100 g ne dépasse jamais 65, sauf les huiles, les fruits à coque et leurs purées.</p></details>
 <details class="critere"><summary>Qui a choisi les points</summary><p>Les poids et les points retirés sont des choix de l'auteur, appuyés sur le Nutri-Score, la classification Nova et des avis de l'Anses, de l'EFSA et de l'OMS. Application conçue avec l'aide d'une IA.</p></details>
 </div>
 <div class="fiche"><h2>Tes données</h2>
-<p>Ton historique et tes réglages restent sur ce téléphone. Les codes scannés et les mots cherchés sont envoyés à Open Food Facts pour trouver les produits. Les codes sont aussi envoyés à RappelConso, le service public des rappels. L'image de la caméra n'est ni envoyée ni enregistrée.</p>
+<p>Ton historique et tes réglages restent sur ce téléphone. Les codes scannés et les mots cherchés sont envoyés à Open Food Facts et Open Beauty Facts pour trouver les produits. Les codes sont aussi envoyés à RappelConso, le service public des rappels. L'image de la caméra n'est ni envoyée ni enregistrée.</p>
 </div>
 </section>
 </main>
@@ -78,6 +86,8 @@
 <nav aria-label="Menu"><a href="#scanner"><svg class="trait" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M8 8v8M12 8v8M16 8v8"/></svg>Scanner</a><a href="#rechercher"><svg class="trait" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M16 16l5 5"/></svg>Rechercher</a><a href="#historique"><svg class="trait" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v5h5M4.5 9a8.5 8.5 0 1 1-1 5M12 8v5l3 2"/></svg>Historique</a><a href="#reglages"><svg class="trait" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9M18 7h3M12 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M3 17h3M12 17h9M6 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/></svg>Réglages</a></nav>
 <script src="additifs.js"></script>
 <script src="bareme.js"></script>
+<script src="allergenes.js"></script>
+<script src="cosmetique.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

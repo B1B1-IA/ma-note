@@ -1,4 +1,5 @@
-const API="https://world.openfoodfacts.org/",CHAMPS="code,product_name,product_name_fr,brands,quantity,image_front_url,image_front_small_url,images,nutriscore,nutriments,nutriments_estimated,ingredients_n,unknown_ingredients_n,nova_group,additives_tags,ingredients_text,labels_tags,categories_tags,last_modified_t";
+const API="https://world.openfoodfacts.org/",CHAMPS="code,product_name,product_name_fr,brands,quantity,image_front_url,image_front_small_url,images,nutriscore,nutriments,nutriments_estimated,ingredients_n,unknown_ingredients_n,nova_group,additives_tags,ingredients_text,labels_tags,categories_tags,last_modified_t,product_type,lang";
+const BEAUTE="https://world.openbeautyfacts.org/",CHAMPS_BEAUTE="code,product_name,product_name_fr,brands,quantity,image_front_small_url,categories_tags,ingredients_text,lang";
 const $=s=>document.querySelector(s);
 // L'iPhone retire l'autorisation de la caméra dès que l'adresse change dans une appli de l'écran d'accueil (WebKit 215884) : là, on change d'écran sans toucher à l'adresse.
 const appIPhone=navigator.standalone===true,pile=[];let adresse=location.hash;
@@ -29,7 +30,7 @@ const nomDe=p=>propre(texte(p.product_name_fr)||texte(p.product_name))||"Produit
 // Marques sans répétition entre elles ni avec le nom ; « 400 g e » : le « e » est le signe européen des quantités.
 const marquesDe=p=>{const vues=new Set([simple(nomDe(p))]);return texte(p.brands).split(",").map(m=>m.trim()).filter(m=>m&&!vues.has(simple(m))&&vues.add(simple(m))).join(", ")};
 const sousDe=p=>[marquesDe(p),texte(p.quantity).replace(/\s+[e℮]$/,"")].filter(Boolean).join(", ");
-const photoSure=u=>/^https:\/\/images\.openfoodfacts\.(org|net)\//.test(u||"")?u:"";
+const photoSure=u=>/^https:\/\/images\.open(food|beauty)facts\.(org|net)\//.test(u||"")?u:"";
 const miroirSur=u=>/^https:\/\/openfoodfacts-images\.s3\.eu-west-3\.amazonaws\.com\/data\/[\d/]+\.400\.jpg$/.test(u||"")?u:"";
 function message(t,info){const m=$("#message");m.hidden=!t;m.textContent=t||"";m.classList.toggle("info",!!info);if(t)scrollTo(0,0)}
 
@@ -61,9 +62,9 @@ function noterHisto(h){histo=[h,...histo.filter(x=>x.code!==h.code)].slice(0,200
 
 /* ---- Accès à la base ---- */
 async function lire(url){
-  const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);
-  try{const r=await fetch(url,{signal:c.signal});if(r.status===404)return null;if(r.status===429)throw Error("Trop de recherches en une minute. Attends une minute, puis recommence.");if(!r.ok)throw Error(`Open Food Facts ne répond pas (erreur ${r.status}). Réessaie dans quelques minutes.`);return await r.json()}
-  catch(e){if(e.name==="AbortError")throw Error("La base met plus de 15 secondes à répondre. Réessaie dans quelques minutes.");if(e instanceof TypeError)throw Error("Connexion à Open Food Facts impossible. Vérifie ton accès à Internet, puis réessaie.");throw e}
+  const base=url.startsWith(BEAUTE)?"Open Beauty Facts":"Open Food Facts",c=new AbortController(),t=setTimeout(()=>c.abort(),15000);
+  try{const r=await fetch(url,{signal:c.signal});if(r.status===404)return null;if(r.status===429)throw Error("Trop de recherches en une minute. Attends une minute, puis recommence.");if(!r.ok)throw Error(`${base} ne répond pas (erreur ${r.status}). Réessaie dans quelques minutes.`);return await r.json()}
+  catch(e){if(e.name==="AbortError")throw Error("La base met plus de 15 secondes à répondre. Réessaie dans quelques minutes.");if(e instanceof TypeError)throw Error(`Connexion à ${base} impossible. Vérifie ton accès à Internet, puis réessaie.`);throw e}
   finally{clearTimeout(t)}
 }
 async function moteurRecherche(q,options){
@@ -77,10 +78,12 @@ const convertir=(q,p)=>({...q,code:String(q.code),product_name:nomDe(q)==="Produ
 // Les plus scannés d'abord, mais ceux dont le nom contient tous les mots passent devant.
 const simple=t=>t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 const pertinents=(l,q)=>{const m=simple(q).split(" "),n=x=>{const t=simple(nomDe(x)+" "+texte(x.brands)).split(/[^a-z0-9]+/);return m.filter(w=>t.some(y=>y.startsWith(w.replace(/s$/,"")))).length};return l.map(x=>[x,n(x)]).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,24)};
-async function chercher(mots){
+const enBeaute=r=>(r?.products||[]).map(q=>({...q,code:String(q.code),product_type:"beauty"})).filter(q=>codeValide(q.code));
+async function chercher(mots,beaute){
   // La recherche accepte une syntaxe spéciale : on ne garde que les lettres et les chiffres.
   const q=mots.replace(/[^\p{L}\p{N}]+/gu," ").replace(/\b(AND|OR|NOT)\b/g,m=>m.toLowerCase()).trim(),champs="code,product_name,product_name_fr,brands,quantity,nutriscore_grade,image_front_small_url";
   if(q.length<2)throw Error("Tape au moins deux lettres du nom ou de la marque.");
+  if(beaute)return pertinents(enBeaute(await lire(`${BEAUTE}cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&tagtype_0=countries&tag_contains_0=contains&tag_0=france&page_size=60&sort_by=unique_scans_n&fields=${CHAMPS_BEAUTE}`)),q);
   try{return await moteurRecherche(`${q} countries:"en:france"`,`page_size=60&sort_by=-unique_scans_n&fields=${champs},lang,selected_images`).then(l=>pertinents(l,q))}catch(e){if(/Trop de/.test(e.message))throw e}
   // Ancien moteur, si le nouveau ne répond pas.
   const r=await lire(`${API}cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&tagtype_0=countries&tag_contains_0=contains&tag_0=france&page_size=24&fields=${champs}`);
@@ -113,6 +116,14 @@ async function alternatives(p){
   if(grades!=="a OR b")await fouiller(rayons,"d");
   return pool;
 }
+async function alternativesCosmetiques(p){
+  const pool=[];
+  for(const c of rayonsCosmetiques(p)){
+    if(choisirCosmetiques(p,pool).length>=3)break;
+    pool.push(...enBeaute(await lire(`${BEAUTE}api/v2/search?categories_tags=${encodeURIComponent(c)}&countries_tags=en:france&states_tags=en:ingredients-completed&sort_by=unique_scans_n&page_size=50&fields=${CHAMPS_BEAUTE}`)));
+  }
+  return pool;
+}
 // Quand la fiche est trop vide : le même produit existe souvent sous un autre code, mieux rempli.
 async function chercherSemblables(etat){
   if(etat.semblables||etat.semblablesEnCours)return;etat.semblablesEnCours=true;
@@ -141,7 +152,7 @@ async function chercherRappels(etat){
   if(duel?.includes(etat)&&adresse==="#comparer-"+duel.map(x=>x.p.code).join("-"))afficherDuel();
 }
 const rappelsRecents=etat=>Array.isArray(etat.rappels)?etat.rappels.filter(x=>x.date>Date.now()-365*864e5):[];
-const alerteRappel=(etat,titre)=>{const[x]=rappelsRecents(etat);return x?el("div",{class:"fiche alerte",role:"alert"},el("h2",{},titre),el("p",{},`${x.date.toLocaleDateString("fr-FR")} : ${x.motif||"motif non précisé"}.`),el("p",{},"Seuls certains lots sont concernés. Compare le numéro de lot de ton produit avec la fiche officielle avant de le consommer."),el("a",{href:x.lien,rel:"noopener"},"Voir la fiche officielle RappelConso")):null};
+const alerteRappel=(etat,titre)=>{const[x]=rappelsRecents(etat);return x?el("div",{class:"fiche alerte",role:"alert"},el("h2",{},titre),el("p",{},`${x.date.toLocaleDateString("fr-FR")} : ${x.motif||"motif non précisé"}.`),el("p",{},`Seuls certains lots sont concernés. Compare le numéro de lot de ton produit avec la fiche officielle avant de ${estCosmetique(etat.p)?"l'utiliser":"le consommer"}.`),el("a",{href:x.lien,rel:"noopener"},"Voir la fiche officielle RappelConso")):null};
 
 /* ---- Fiche produit ---- */
 const vus=new Map(),ouverts=new Set();let courant=null,detail="mien",tour=0,depart=0;
@@ -160,8 +171,11 @@ const image=(url,miroir,cls,alt,garde)=>{
 // Fiche complète d'un produit, ou rien s'il est absent de la base.
 async function charger(code){
   if(vus.has(code))return vus.get(code);
-  const r=await lire(`${API}api/v2/product/${code}.json?fields=${CHAMPS}`),p=r?.product;if(!p||r.status===0)return null;
-  p.code=code;completer(p);p.ref=await referenceCiqual(p);const etat={p,pool:null,photos:new Map()};vus.set(code,etat);return etat;
+  const r=await lire(`${API}api/v2/product/${code}.json?product_type=all&fields=${CHAMPS}`),p=r?.product;if(!p||r.status===0)return null;
+  // Open Food Facts renvoie tout seul vers la base sœur : cosmétiques, objets ou aliments pour animaux.
+  if(p.product_type&&p.product_type!=="food"&&!estCosmetique(p))throw Object.assign(Error("Ce produit n'est ni un aliment ni un cosmétique : l'application ne sait pas le noter."),{fin:true});
+  p.code=code;if(estCosmetique(p)){const dit=histo.find(h=>h.code===code)?.p?.rince;if(typeof dit==="boolean")p.rince=dit}else{completer(p);p.ref=await referenceCiqual(p)}
+  const etat={p,pool:null,photos:new Map()};vus.set(code,etat);return etat;
 }
 async function ouvrir(code){
   const n=++tour,t0=depart||performance.now();depart=0;detail="mien";message("");
@@ -170,41 +184,83 @@ async function ouvrir(code){
   $("#resultat").replaceChildren(k?el("div",{class:"fiche"},el("div",{class:"identite"},image(k.image,k.miroir,"photo",""),el("div",{},el("h2",{class:"nom"},k.nom))),cadran()):el("p",{},"Recherche du produit…"));
   try{
     const etat=await charger(code);if(n!==tour)return;
-    if(!etat){$("#resultat").replaceChildren(el("div",{class:"fiche"},el("h2",{},"Produit absent de la base"),el("p",{},`Aucune fiche pour le code ${code}. Vérifie les chiffres, ou ajoute le produit sur Open Food Facts pour aider tout le monde.`),el("div",{class:"actions"},el("a",{class:"bouton",href:"#scanner"},"Scanner un autre produit"),el("a",{href:`https://fr.openfoodfacts.org/produit/${code}`,rel:"noopener"},"Voir sur Open Food Facts"))));return}
+    if(!etat){$("#resultat").replaceChildren(el("div",{class:"fiche"},el("h2",{},"Produit absent de la base"),el("p",{},`Aucune fiche pour le code ${code}. Vérifie les chiffres, ou ajoute le produit sur Open Food Facts (aliment) ou Open Beauty Facts (cosmétique) pour aider tout le monde.`),el("div",{class:"actions"},el("a",{class:"bouton",href:"#scanner"},"Scanner un autre produit"),el("a",{href:`https://fr.openfoodfacts.org/produit/${code}`,rel:"noopener"},"Voir sur Open Food Facts"))));return}
     courant=etat;courant.t0=performance.now();afficher();courant.temps=(performance.now()-t0)/1000;enregistrer();
-  }catch(e){if(n===tour)$("#resultat").replaceChildren(el("div",{class:"fiche"},el("p",{},e.message),el("button",{class:"fort",onclick:()=>ouvrir(code)},"Réessayer")))}
+  }catch(e){if(n===tour)$("#resultat").replaceChildren(el("div",{class:"fiche"},el("p",{},e.message),e.fin?el("a",{class:"bouton",href:"#scanner"},"Scanner un autre produit"):el("button",{class:"fort",onclick:()=>ouvrir(code)},"Réessayer")))}
 }
 // Ce qui dépend du barème et des réglages, recalculé à chaque ouverture de l'historique.
-const resume=p=>{const r=noter(p,reg,strict);return{note:r?r.note:null,plage:r&&floue(r)?r.plage:null,partiel:!!r?.partielle.length,estime:!!r&&approx(r),confiance:controler(p).niveau}};
+const noteDe=p=>estCosmetique(p)?noterCosmetique(p):noter(p,reg,strict),choisirPour=(p,pool)=>estCosmetique(p)?choisirCosmetiques(p,pool):choisir(p,pool,reg,strict);
+const resume=p=>{const r=noteDe(p);return{note:r?r.note:null,plage:r&&floue(r)?r.plage:null,partiel:!!r?.partielle.length,estime:!!r&&approx(r),confiance:estCosmetique(p)?null:controler(p).niveau}};
 function enregistrer(etat=courant){
   const{p,temps,pool}=etat,r=resume(p);
-  noterHisto({...r,p:alleger(p),code:p.code,nom:nomDe(p),marque:marquesDe(p),image:photoSure(p.image_front_small_url),miroir:miroirDe(p),date:Date.now(),temps:temps??null,alt:r.note!==null&&r.note<60&&pool?choisir(p,pool,reg,strict).length:null});
+  noterHisto({...r,p:estCosmetique(p)?allegerCosmetique(p):alleger(p),code:p.code,nom:nomDe(p),marque:marquesDe(p),image:photoSure(p.image_front_small_url),miroir:miroirDe(p),date:Date.now(),temps:temps??null,alt:r.note!==null&&r.note<60&&pool?choisirPour(p,pool).length:null});
 }
 async function chercherAlternatives(etat){
   if(etat.pool||etat.enCours)return;etat.enCours=true;etat.erreur="";
-  try{etat.pool=await alternatives(etat.p)}catch(e){etat.erreur=e.message}
+  try{etat.pool=await(estCosmetique(etat.p)?alternativesCosmetiques:alternatives)(etat.p)}catch(e){etat.erreur=e.message}
   etat.enCours=false;if(courant===etat&&adresse==="#produit-"+etat.p.code){afficher();if(histo.some(h=>h.code===etat.p.code))enregistrer()}
 }
-function afficher(){
-  const{p}=courant,base=noter(p),mien=noter(p,reg,strict),z=$("#resultat"),ctl=controler(p);
-  const identite=el("div",{class:"identite"},image(p.image_front_url||p.image_front_small_url,miroirDe(p),"photo","Photo du produit : "+nomDe(p),courant.photos),el("div",{},el("h2",{class:"nom"},nomDe(p)),el("p",{class:"doux"},sousDe(p)),el("p",{class:"doux"},"Code "+p.code)));
+function identiteDe(p,...plus){
+  const identite=el("div",{class:"identite"},image(p.image_front_url||p.image_front_small_url,miroirDe(p),"photo","Photo du produit : "+nomDe(p),courant.photos),el("div",{},el("h2",{class:"nom"},nomDe(p)),el("p",{class:"doux"},sousDe(p)),...plus,el("p",{class:"doux"},"Code "+p.code)));
   identite.lastChild.append(el("button",{class:"discret faux",onclick:()=>{retirer([p.code],"Produit retiré de l'historique");annonce="Scanne de nouveau, ou compare les chiffres avec ceux de l'emballage.";naviguer("#scanner")}},"Ce n'est pas mon produit"));
+  return identite;
+}
+const ligneRappel=etat=>{const rap=etat.rappels;return!rap?el("li",{},"Rappels de produits : vérification…"):rap==="erreur"?el("li",{class:"non"},"Rappels de produits : vérification impossible pour le moment"):rappelsRecents(etat).length?el("li",{class:"non"},"Rappel récent publié sur RappelConso"):el("li",{class:"ok"},rap.length?`Dernier rappel connu : ${rap[0].date.toLocaleDateString("fr-FR")}`:"Aucun rappel trouvé pour ce code-barres sur RappelConso")};
+const blocsDe=(r,noms,niveaux,ouverts)=>{const corps=r.blocs.map(b=>el("details",{class:"critere",...(ouverts.has(b.cle)?{open:""}:{}),ontoggle:e=>e.target.open?ouverts.add(b.cle):ouverts.delete(b.cle)},
+    el("summary",{},el("span",{class:"haut"},el("span",{},noms[b.cle]),el("span",{},`${nb(b.points)} / ${nb(b.max)}`)),jauge(b.points,b.max)),
+    b.note?el("p",{class:"doux"},b.note):null,
+    b.lignes.length?el("table",{class:"ticket"},el("tbody",{},...b.lignes.map(l=>el("tr",{},el("td",{},l.niveau&&l.niveau!=="allergene"?el("span",{class:"niveau p-"+niveaux[l.niveau].palier},niveaux[l.niveau].nom):null,l.nom,l.inci&&l.niveau!=="allergene"&&nu(l.inci)!==nu(l.nom)?el("small",{class:"inci"},"Sur l'emballage : "+commeEmballage(l.inci)):null,l.raison?el("small",{},l.raison):null),el("td",{class:l.perte?"moins":"zero"},l.perte?`−${nb(l.perte)}`:"0"))))):null));
+  if(r.plafond)corps.push(el("p",{class:"total"},el("span",{},`${r.limite} : note limitée à ${r.max}`),el("span",{class:"moins"},`−${nb(r.plafond)}`)));
+  return corps};
+const commeEmballage=t=>t[0]+t.slice(1).toLowerCase();
+function carteAlternatives(etat){
+  const alt=el("div",{class:"fiche"},el("h2",{},"Mieux notés dans le même rayon"));
+  if(etat.pool){const a=choisirPour(etat.p,etat.pool);
+    alt.append(a.length?el("ul",{class:"liste"},...a.map(({q,r})=>el("li",{},lien(q,r.note,undefined,etat.photos)))):el("p",{},"Aucun produit mieux noté trouvé dans ce rayon."));
+    if(a.length&&etat.pool.devine)alt.append(el("p",{class:"doux"},"La fiche n'indique pas de rayon : il est deviné d'après le nom du produit."));
+    if(a.length&&a.length<3)alt.append(el("p",{class:"doux"},"La base contient moins de 3 alternatives fiables pour ce rayon."));
+  }else if(etat.erreur)alt.append(el("p",{},etat.erreur),el("button",{onclick:()=>{chercherAlternatives(etat);afficher()}},"Relancer la recherche"));
+  else{alt.append(el("p",{},"Recherche des alternatives…"));chercherAlternatives(etat)}
+  return alt;
+}
+function afficherCosmetique(){
+  const{p}=courant,r=noterCosmetique(p),z=$("#resultat"),provisoire=r?.partielle.length>0,faible=r&&!provisoire&&r.note<60;
+  if(!courant.rappels)chercherRappels(courant);
+  const alerte=alerteRappel(courant,"Ce code-barres a fait l'objet d'un rappel"),versDuel=(c="")=>el("a",{class:"bouton large"+c,href:"#comparer-"+p.code},"Comparer deux cosmétiques");
+  const identite=identiteDe(p,el("p",{class:"doux"},genreTexte(p))),base=t=>el("a",{class:"discret",href:`https://fr.openbeautyfacts.org/produit/${p.code}`,rel:"noopener"},t);
+  if(!r)return z.replaceChildren(...[alerte,el("div",{class:"fiche"},identite,el("h2",{},"Pas de note pour ce produit"),el("p",{},raisonSansNote(p)),el("p",{},"Ce n'est ni un bon ni un mauvais signe."),el("a",{class:"bouton large",href:"#scanner"},"Scanner un autre produit"),el("div",{class:"actions"},base("Compléter la fiche sur Open Beauty Facts"))),el("div",{class:"fiche"},el("ul",{class:"controle"},ligneRappel(courant)))].filter(Boolean));
+  // Peu de lignes : le détail est ouvert d'office. Ensuite, chaque critère reste comme tu l'as laissé.
+  const ouv=courant.ouverts??=new Set(r.blocs.filter(b=>b.lignes.length&&b.lignes.length<4).map(b=>b.cle));
+  const repondre=x=>{if(x===null)delete p.rince;else p.rince=x;courant.ouverts=undefined;courant.t0=performance.now();afficher();enregistrer()};
+  const interdits=interditsDe(r).map(l=>`« ${l.inci?commeEmballage(l.inci):l.nom} »`);
+  const danger=interdits.length?el("div",{class:"fiche alerte",role:"alert"},el("h2",{},"Contient un ingrédient aujourd'hui interdit en Europe"),el("p",{},`La fiche est peut-être ancienne. Cherche ${enumerer(interdits)} sur ton emballage : s'il y est, n'utilise plus ce produit.`)):null;
+  const tete=el("div",{class:"fiche tete p-"+(provisoire?0:palier(r.note))},identite,cadran(r,courant.t0),
+    provisoire?el("div",{class:"question"},el("p",{},"Ce produit se rince-t-il ?"),el("div",{class:"actions"},el("button",{class:"fort",onclick:()=>repondre(true)},"Oui, il se rince"),el("button",{class:"fort",onclick:()=>repondre(false)},"Non, il reste sur la peau"))):null,
+    provisoire?el("p",{class:"manque doux"},"La fiche ne le dit pas. Un allergène compte moins quand on le rince."):null,
+    r.estime.length?el("div",{class:"estime"},el("b",{},"Note estimée : il manque des données sur la fiche"),el("ul",{},...r.estime.map(x=>el("li",{},x[0].toUpperCase()+x.slice(1)+".")))):null,
+    provisoire||faible?null:versDuel(),
+    typeof p.rince==="boolean"?el("div",{class:"actions"},el("button",{class:"discret",onclick:()=>repondre(null)},"Changer ma réponse")):null);
+  z.replaceChildren(...[alerte,danger,tete,...conseilsDe(p).map(([t,x])=>el("div",{class:"fiche"},el("h2",{},t),el("p",{},x))),faible?carteAlternatives(courant):null,faible?versDuel(" clair entre"):null,
+    provisoire?null:el("div",{class:"fiche"},el("h2",{},"Où partent les points"),...blocsDe(r,NOMS_COSM,NIVEAUX_COSM,ouv),el("p",{class:"total"},el("span",{},"Note"),el("span",{},`${r.note} / 100`))),
+    el("div",{class:"fiche"},el("h2",{},"À savoir"),el("p",{},"L'emballage ne dit pas les quantités. La note signale des ingrédients à éviter, pas un danger prouvé. Elle ne dit rien de l'efficacité."),el("ul",{class:"controle"},ligneRappel(courant)),
+      el("details",{class:"critere",...(ouv.has("sources")?{open:""}:{}),ontoggle:e=>e.target.open?ouv.add("sources"):ouv.delete("sources")},el("summary",{},"D'où viennent ces informations"),el("p",{},"La liste d'ingrédients vient d'Open Beauty Facts, une base ouverte remplie par des bénévoles. Le classement s'appuie sur le règlement européen des cosmétiques, les listes de perturbateurs endocriniens des autorités européennes et les avis du comité scientifique européen. Le nombre de points est un choix de l'auteur. En cas de doute, l'emballage fait foi.")),
+      el("div",{class:"actions"},base("Fiche Open Beauty Facts")))].filter(Boolean));
+}
+function afficher(){
+  if(estCosmetique(courant.p))return afficherCosmetique();
+  const{p}=courant,base=noter(p),mien=noter(p,reg,strict),z=$("#resultat"),ctl=controler(p),identite=identiteDe(p);
   const cmp=comparer(p),rap=courant.rappels,recents=rappelsRecents(courant),versDuel=(c="")=>el("a",{class:"bouton large"+c,href:"#comparer-"+p.code},"Comparer avec un autre produit");
   if(!rap)chercherRappels(courant);
   const alerte=alerteRappel(courant,"Ce code-barres a fait l'objet d'un rappel");
   // Tout va bien : les vérifications sont repliées. Un seul problème, et elles restent visibles.
   const souci=ctl.points.some(x=>!x.ok)||rap==="erreur"||recents.length>0,replier=(...e)=>souci?e:[el("details",{class:"critere",...(ouverts.has("confiance")?{open:""}:{}),ontoggle:e=>e.target.open?ouverts.add("confiance"):ouverts.delete("confiance")},el("summary",{},"Voir les vérifications"),...e)];
   const pied=el("div",{class:"fiche"},el("h2",{},`Confiance dans les données : ${ctl.niveau}`),...replier(el("ul",{class:"controle"},...ctl.points.map(x=>el("li",{class:x.ok?"ok":"non"},x.texte)),
-      !rap?el("li",{},"Rappels de produits : vérification…"):rap==="erreur"?el("li",{class:"non"},"Rappels de produits : vérification impossible pour le moment"):recents.length?el("li",{class:"non"},"Rappel récent publié sur RappelConso"):el("li",{class:"ok"},rap.length?`Dernier rappel connu : ${rap[0].date.toLocaleDateString("fr-FR")}`:"Aucun rappel trouvé pour ce code-barres sur RappelConso")),
+      ligneRappel(courant)),
     cmp.length?el("div",{},el("h3",{},"Comparé à la moyenne officielle"),el("p",{class:"doux"},`« ${p.ref.nom} », table Ciqual 2025 de l'Anses, pour 100 g.`),el("table",{class:"ticket trois"},el("thead",{},el("tr",{},el("th",{},"Nutriment"),el("th",{},"Produit"),el("th",{},"Moyenne"))),el("tbody",{},...cmp.map(l=>el("tr",{},el("td",{},l.nom),el("td",{},nb(l.produit)+" g"),el("td",{},nb(l.moyenne)+" g")))))):null),
     el("div",{class:"actions"},el("a",{class:"discret",href:`https://fr.openfoodfacts.org/produit/${p.code}`,rel:"noopener"},"Fiche Open Food Facts")));
   if(!base){const nova=+p.nova_group,add=(p.additives_tags||[]).map(codeAdditif).filter(Boolean);
     z.replaceChildren(...[alerte,el("div",{class:"fiche"},identite,el("h2",{},"Pas de note pour ce produit"),el("p",{},nutriscoreDe(p).raison),connues(p).length?el("p",{},`Valeurs connues pour 100 g : ${connues(p).join(", ")}.`):null,nova?el("p",{},`Transformation : groupe Nova ${nova} sur 4.`):null,add.length?el("p",{},`Additifs déclarés : ${[...new Set(add)].map(x=>"E"+x).join(", ")}.`):null,versDuel()),/^Il manque/.test(nutriscoreDe(p).raison)?carteSemblables(courant):null,pied].filter(Boolean));return}
-  const r=detail==="base"?base:mien,corps=r.blocs.map(b=>el("details",{class:"critere",...(ouverts.has(b.cle)?{open:""}:{}),ontoggle:e=>e.target.open?ouverts.add(b.cle):ouverts.delete(b.cle)},
-    el("summary",{},el("span",{class:"haut"},el("span",{},NOMS[b.cle]),el("span",{},`${nb(b.points)} / ${nb(b.max)}`)),jauge(b.points,b.max)),
-    b.note?el("p",{class:"doux"},b.note):null,
-    b.lignes.length?el("table",{class:"ticket"},el("tbody",{},...b.lignes.map(l=>el("tr",{},el("td",{},l.niveau?el("span",{class:"niveau p-"+NIVEAUX[l.niveau].palier},NIVEAUX[l.niveau].nom):null,l.nom,l.raison?el("small",{},l.raison):null),el("td",{class:l.perte?"moins":"zero"},l.perte?`−${nb(l.perte)}`:"0"))))):null));
-  if(r.plafond)corps.push(el("p",{class:"total"},el("span",{},`${r.limite} : note limitée à ${r.max}`),el("span",{class:"moins"},`−${nb(r.plafond)}`)));
+  const r=detail==="base"?base:mien,corps=blocsDe(r,NOMS,NIVEAUX,ouverts);
   corps.push(el("p",{class:"total"},el("span",{},floue(r)?"Avec les données connues":"Note, arrondie"),el("span",{},`${floue(r)?"≈":""}${r.note} / 100`)));
   // Le choix commande le cadran et le détail ; les deux notes restent toujours visibles.
   const onglet=(k,t,x)=>el("button",{"aria-pressed":String(detail===k),onclick:()=>{detail=k;courant.t0=performance.now();afficher()}},t,el("b",{},floue(x)?x.plage.join(" à "):(approx(x)?"≈":"")+x.note));
@@ -220,35 +276,27 @@ function afficher(){
     deuxNotes?el("p",{class:"seconde"},detail==="base"?"La même pour tout le monde":"Calculée avec tes réglages"):null,
     faible?null:versDuel());
   const ticket=el("div",{class:"fiche"},el("h2",{},"Où partent les points"),deuxNotes?el("p",{class:"doux"},detail==="base"?"Détail de la note de base":"Détail de « Ma note »"):null,...corps);
-  let alt=null;
-  if(faible){
-    alt=el("div",{class:"fiche"},el("h2",{},"Mieux notés dans le même rayon"));
-    if(courant.pool){const a=choisir(p,courant.pool,reg,strict);
-      alt.append(a.length?el("ul",{class:"liste"},...a.map(({q,r})=>el("li",{},lien(q,r.note,undefined,courant.photos)))):el("p",{},"Aucun produit mieux noté trouvé dans ce rayon."));
-      if(a.length&&courant.pool.devine)alt.append(el("p",{class:"doux"},"La fiche n'indique pas de rayon : il est deviné d'après le nom du produit."));
-      if(a.length&&a.length<3)alt.append(el("p",{class:"doux"},"La base contient moins de 3 alternatives fiables pour ce rayon."));
-    }else if(courant.erreur)alt.append(el("p",{},courant.erreur),el("button",{onclick:()=>{chercherAlternatives(courant);afficher()}},"Relancer la recherche"));
-    else{alt.append(el("p",{},"Recherche des alternatives…"));chercherAlternatives(courant)}
-  }
+  const alt=faible?carteAlternatives(courant):null;
   z.replaceChildren(...[alerte,tete,mien.partielle.length>1?carteSemblables(courant):null,alt,faible?versDuel(" clair entre"):null,ticket,pied].filter(Boolean));
 }
-function lien(q,note,sous,garde){const img=q.image_front_small_url||q.image;connus.set(String(q.code),{nom:q.nom||nomDe(q),image:img,miroir:miroirDe(q)});return el("a",{href:cible(q.code)},image(img,miroirDe(q),"vignette","",garde),note!=null?el("span",{class:"mini"+(q.plage?" large-plage":"")+" p-"+(/\d/.test(note)&&!q.partiel?palier(+String(note).replace("≈","")):0)},String(note)):null,el("span",{},q.nom?propre(q.nom):nomDe(q),el("br"),el("span",{class:"doux"},sous??sousDe(q))))}
+function lien(q,note,sous,garde){const img=q.image_front_small_url||q.image;connus.set(String(q.code),{nom:q.nom||nomDe(q),image:img,miroir:miroirDe(q),product_type:q.product_type||q.p?.product_type});return el("a",{href:cible(q.code)},image(img,miroirDe(q),"vignette","",garde),note!=null?el("span",{class:"mini"+(q.plage?" large-plage":"")+" p-"+(/\d/.test(note)&&!q.partiel?palier(+String(note).replace("≈","")):0)},String(note)):null,el("span",{},q.nom?propre(q.nom):nomDe(q),el("br"),el("span",{class:"doux"},sous??sousDe(q))))}
 
 /* ---- Comparaison de deux produits ---- */
 // « premier » vient de l'adresse (#comparer-CODE, #scanner-CODE, #rechercher-CODE) : le prochain produit choisi lui sera comparé.
 let premier="",duel=null;
 const cible=code=>premier?`#comparer-${premier}-${code}`:"#produit-"+code;
 const connu=code=>histo.find(h=>h.code===code)||connus.get(code)||{nom:"Code "+code};
+const connuCosmetique=code=>estCosmetique(vus.get(code)?.p||histo.find(h=>h.code===code)?.p||connus.get(code));
 const noteTexte=h=>h.note==null?"–":h.plage?h.plage.join("–"):(h.estime?"≈":"")+h.note;
 function afficherChoix(code){
   rafraichirHisto();premier=code;duel=null;
-  const h=connu(code),autres=histo.filter(x=>x.code!==code).slice(0,20);
-  $("#duel").replaceChildren(el("h1",{},"Avec quel produit ?"),
+  const h=connu(code),cosm=connuCosmetique(code),autres=histo.filter(x=>x.code!==code&&estCosmetique(x.p)===cosm).slice(0,20);
+  $("#duel").replaceChildren(el("h1",{},cosm?"Avec quel cosmétique ?":"Avec quel produit ?"),
     el("div",{class:"fiche"},el("div",{class:"identite"},image(h.image,h.miroir,"vignette",""),el("div",{},el("b",{},h.nom),el("p",{class:"doux"},"Premier produit"+(h.note!=null?h.plage?`, note entre ${h.plage.join(" et ")}`:`, noté ${noteTexte(h)}/100`:""))))),
-    el("button",{class:"fort large",onclick:()=>{naviguer("#scanner-"+code);demarrer()}},"Scanner le deuxième produit"),
+    el("button",{class:"fort large",onclick:()=>{naviguer("#scanner-"+code);demarrer()}},cosm?"Scanner le deuxième cosmétique":"Scanner le deuxième produit"),
     el("a",{class:"bouton clair large",href:"#rechercher-"+code},"Chercher par nom"),
-    el("h2",{},"Dans ton historique"),
-    autres.length?el("ul",{class:"liste"},...autres.map(x=>el("li",{},ligneHisto(x)))):el("div",{class:"fiche vide"},el("p",{},"Aucun autre produit pour l'instant. Scanne le deuxième pour les comparer.")));
+    el("h2",{},cosm?"Cosmétiques de ton historique":"Dans ton historique"),
+    autres.length?el("ul",{class:"liste"},...autres.map(x=>el("li",{},ligneHisto(x,x.marque||"")))):el("div",{class:"fiche vide"},el("p",{},"Aucun autre produit pour l'instant. Scanne le deuxième pour les comparer.")));
 }
 async function ouvrirDuel(a,b){
   const n=++tour;depart=0;duel=null;
@@ -256,7 +304,8 @@ async function ouvrirDuel(a,b){
   $("#duel").replaceChildren(el("p",{},"Comparaison en cours…"));
   try{
     const l=await Promise.all([charger(a),charger(b)]);if(n!==tour)return;
-    if(l.includes(null)){afficherChoix(l[0]?a:b);return message(`Aucune fiche pour le code ${l[0]?b:a} dans Open Food Facts. Essaie un autre produit, ou cherche-le par son nom.`)}
+    if(l.includes(null)){afficherChoix(l[0]?a:b);return message(`Aucune fiche pour le code ${l[0]?b:a} dans la base. Essaie un autre produit, ou cherche-le par son nom.`)}
+    if(estCosmetique(l[0].p)!==estCosmetique(l[1].p)){afficherChoix(a);return message(`Un aliment et un cosmétique n'ont pas le même barème : leurs notes ne se comparent pas. Choisis un autre ${estCosmetique(l[0].p)?"cosmétique":"aliment"}.`,true)}
     duel=l;afficherDuel();enregistrer(l[1]);
   }catch(e){if(n===tour)$("#duel").replaceChildren(el("div",{class:"fiche"},el("p",{},e.message),el("button",{class:"fort",onclick:()=>ouvrirDuel(a,b)},"Réessayer")))}
 }
@@ -266,52 +315,65 @@ function nomsCourts(ps){
   return[ps.map(p=>nomDe(p)==="Produit sans nom"?"":mot(nomDe(p))),ps.map(p=>mot(texte(p.brands)))].find(([x,y])=>x&&y&&simple(x)!==simple(y))||["Premier","Second"];
 }
 function afficherDuel(){
-  const ps=duel.map(x=>x.p),{r,gagnant,ecart}=departager(...ps,reg,strict),noms=nomsCourts(ps),alertes=duel.map(x=>alerteRappel(x,"Rappel : "+nomDe(x.p)));
+  const ps=duel.map(x=>x.p),{r,gagnant,ecart}=departager(...ps,reg,strict,estCosmetique(duel[0].p)?noterCosmetique:noter),cosm=estCosmetique(ps[0]),noms=nomsCourts(ps),alertes=duel.map(x=>alerteRappel(x,"Rappel : "+nomDe(x.p)));
   duel.forEach(x=>{if(!x.rappels)chercherRappels(x)});
   // Un produit rappelé n'est jamais présenté comme le meilleur choix.
   const rappel=alertes.some(Boolean)&&(gagnant<0||alertes[gagnant]),mieux=rappel?-1:gagnant,sans=ps.filter((p,i)=>!r[i]),pts=n=>`${n} point${n>1?"s":""}`,flou=r.some(x=>x?.partielle.length),estime=r.some(x=>x&&approx(x));
   const titre=rappel?"Vérifie d'abord le rappel":sans.length?"Impossible de les départager":mieux>=0?`${nomDe(ps[mieux])}\u00a0: ${flou?"au moins ":""}${pts(ecart)} de plus`:flou?"Impossible de les départager":ecart?"Les deux se valent":"Même note";
   const sous=rappel?(gagnant>=0?`${nomDe(ps[gagnant])} est mieux noté, mais son code-barres a fait l'objet d'un rappel.`:"Un de ces codes-barres a fait l'objet d'un rappel.")
-    :sans.length?`${sans.map(nomDe).join(" et ")} : pas de note. ${sans.length===1?nutriscoreDe(sans[0]).raison+" ":""}Compare plutôt les valeurs ci-dessous.`
-    :mieux>=0?"Avec tes réglages."+(flou||estime?" Une note au moins est estimée (≈), car il manque des données.":"")
-    :flou?"Il manque trop de données sur une des fiches : la vraie note pourrait changer le résultat."
+    :sans.length?`${sans.map(nomDe).join(" et ")} : pas de note. ${sans.length===1?(cosm?raisonSansNote(sans[0]):nutriscoreDe(sans[0]).raison)+" ":""}${cosm?"":"Compare plutôt les valeurs ci-dessous."}`
+    :mieux>=0?(cosm?"D'après les ingrédients signalés.":"Avec tes réglages.")+(flou||estime?" Une note au moins est estimée (≈), car il manque des données.":"")
+    :flou?cosm?"On ne sait pas si l'un des produits se rince. Ouvre sa fiche pour répondre à la question.":"Il manque trop de données sur une des fiches : la vraie note pourrait changer le résultat."
     :ecart?`${pts(ecart)} d'écart${estime?", avec une note estimée (≈)":""} : trop peu pour les départager.`:"Regarde le détail ci-dessous pour choisir.";
   const cote=(p,i)=>{const x=r[i],provisoire=x?.partielle.length;return el("div",{class:`cote p-${x&&!provisoire?palier(x.note):0}${mieux===i?" mieux":""}`},image(p.image_front_small_url||p.image_front_url,miroirDe(p),"photo","Photo du produit : "+nomDe(p),duel[i].photos),
     el("h2",{},el("a",{href:"#produit-"+p.code},nomDe(p))),el("span",{class:"doux"},sousDe(p)),
     el("span",{class:"n"+(x&&floue(x)?" fourchette":"")},x?floue(x)?x.plage.join("–"):(approx(x)?"≈":"")+x.note:"–"),el("span",{class:"m"},!x?"Pas de note":provisoire?"Provisoire":VERDICTS[palier(x.note)]),el("a",{class:"discret",href:"#comparer-"+ps[1-i].code,"aria-label":"Changer "+nomDe(p)},"Changer"))};
   const cartes=[...alertes,el("div",{class:"fiche tete p-"+(mieux>=0&&!r[mieux].partielle.length?palier(r[mieux].note):0)},el("h1",{class:"bilan"},titre),el("p",{},sous),el("div",{class:"duo"},...ps.map(cote)))];
+  const criteres=cosm?NOMS_COSM:NOMS;
   if(!sans.length){
-    const blocs=Object.keys(NOMS).map(k=>({k,l:r.map(x=>x.blocs.find(b=>b.cle===k))})).filter(x=>x.l.some(Boolean)).map(x=>({...x,e:x.l.every(Boolean)&&!flou?x.l[0].points-x.l[1].points:0})).sort((x,y)=>Math.abs(y.e)-Math.abs(x.e));
+    const blocs=Object.keys(criteres).map(k=>({k,l:r.map(x=>x.blocs.find(b=>b.cle===k))})).filter(x=>x.l.some(Boolean)).map(x=>({...x,e:x.l.every(Boolean)&&!flou?x.l[0].points-x.l[1].points:0})).sort((x,y)=>Math.abs(y.e)-Math.abs(x.e));
     const rang=(i,contenu,valeur)=>el("div",{class:"rang"},el("span",{},noms[i]),contenu,el("span",{},valeur));
     const avantage=e=>Math.abs(e)<.05?el("span",{class:"egal"},"Égalité"):el("span",{},`+${nb(Math.abs(e))} ${noms[e>0?0:1]}`);
-    cartes.push(el("div",{class:"fiche"},el("h2",{},"D'où vient l'écart"),...blocs.map(({k,l,e})=>el("div",{class:"ecart"},el("div",{class:"haut"},el("span",{},NOMS[k]),flou?null:avantage(e)),...l.map((b,i)=>b?rang(i,jauge(b.points,b.max),`${nb(b.points)} / ${nb(b.max)}`):rang(i,el("span",{class:"doux"},"Donnée absente de la fiche"),"–")))),
+    cartes.push(el("div",{class:"fiche"},el("h2",{},"D'où vient l'écart"),...blocs.map(({k,l,e})=>el("div",{class:"ecart"},el("div",{class:"haut"},el("span",{},criteres[k]),flou?null:avantage(e)),...l.map((b,i)=>b?rang(i,jauge(b.points,b.max),`${nb(b.points)} / ${nb(b.max)}`):rang(i,el("span",{class:"doux"},"Donnée absente de la fiche"),"–")))),
       // Sans cette ligne, le total des critères ne tomberait pas sur la note.
       r.some(x=>x.plafond)?el("div",{class:"ecart"},el("div",{class:"haut"},el("span",{},"Note limitée")),...r.map((x,i)=>x.plafond?el("p",{class:"doux"},`${noms[i]} : −${nb(x.plafond)}. ${x.limite}, ${x.max} au plus.`):null)):null));
   }
   const v=ps.map(valeursComparees),ligne=(nom,k)=>{const x=v.map(o=>o[k]),bas=k!=="energy"&&x.every(n=>n!==null)&&x[0]!==x[1]?(x[0]<x[1]?0:1):-1;return el("tr",{},el("th",{scope:"row"},nom),...x.map((n,i)=>el("td",{class:i===bas?"bas":""},n===null?"inconnu":enClair(n,UNITES[k]||"g"))))};
   const additifs=p=>{const l=[...new Set((p.additives_tags||[]).map(codeAdditif).filter(Boolean))];return l.length?l.map(x=>"E"+x).join(", "):p.ingredients_text?"aucun":"inconnu"};
   const verif=duel.some(x=>!x.rappels)?"Rappels de produits : vérification…":duel.some(x=>x.rappels==="erreur")?"Rappels de produits : vérification impossible pour le moment.":alertes.some(Boolean)?"":"Aucun rappel de moins d'un an trouvé pour ces codes-barres.";
-  cartes.push(el("div",{class:"fiche"},el("h2",{},"Pour 100 g ou 100 ml"),el("table",{class:"cent"},el("thead",{},el("tr",{},el("td",{}),...noms.map(n=>el("th",{scope:"col"},n)))),el("tbody",{},ligne("Sucres","sugars"),ligne("Graisses saturées","saturated_fat"),ligne("Sel","salt"),ligne("Calories","energy"),el("tr",{},el("th",{scope:"row"},"Additifs"),...ps.map(p=>el("td",{},additifs(p)))))),el("p",{class:"doux"},"✓ indique la valeur la plus basse des deux."),verif?el("p",{class:"doux"},verif):null),
-    el("a",{class:"bouton clair large",href:"#comparer-"+ps[0].code},"Comparer avec un autre produit"));
+  const tableau=(...l)=>el("table",{class:"cent"},el("thead",{},el("tr",{},el("td",{}),...noms.map(n=>el("th",{scope:"col"},n)))),el("tbody",{},...l)),compte=(x,k)=>x?x.blocs.flatMap(b=>b.lignes).filter(l=>l.niveau===k).length:"inconnu";
+  const detail=cosm?[el("h2",{},"Ingrédients signalés"),tableau(...Object.entries(NIVEAUX_COSM).filter(([k])=>k==="allergene"||r.some(x=>compte(x,k)>0)).map(([k,n])=>el("tr",{},el("th",{scope:"row"},k==="allergene"?"Parfum et allergènes":n.nom),...r.map(x=>el("td",{},String(compte(x,k)))))))]
+    :[el("h2",{},"Pour 100 g ou 100 ml"),tableau(ligne("Sucres","sugars"),ligne("Graisses saturées","saturated_fat"),ligne("Sel","salt"),ligne("Calories","energy"),el("tr",{},el("th",{scope:"row"},"Additifs"),...ps.map(p=>el("td",{},additifs(p))))),el("p",{class:"doux"},"✓ indique la valeur la plus basse des deux.")];
+  cartes.push(el("div",{class:"fiche"},...detail,verif?el("p",{class:"doux"},verif):null),
+    el("a",{class:"bouton clair large",href:"#comparer-"+ps[0].code},cosm?"Comparer avec un autre cosmétique":"Comparer avec un autre produit"));
   $("#duel").replaceChildren(...cartes.filter(Boolean));
 }
 
 /* ---- Recherche par nom ---- */
 let essai=0;
 $("#recherche").onsubmit=async e=>{e.preventDefault();$("#mots").blur();const n=++essai,z=$("#trouves");z.replaceChildren(el("p",{},"Recherche…"));
-  try{const l=(await chercher($("#mots").value)).filter(q=>codeValide(String(q.code)));if(n!==essai)return;
-    const items=x=>x.map(q=>el("li",{},lien(q)));
+  const beaute=typeRecherche==="cosmetiques";
+  try{const l=(await chercher($("#mots").value,beaute)).filter(q=>codeValide(String(q.code)));if(n!==essai)return;
+    const items=x=>x.map(q=>el("li",{},beaute?lienCosmetique(q):lien(q)));
     if(!l.length)return z.replaceChildren(el("p",{},"Aucun produit trouvé. Essaie avec moins de mots, ou scanne le code-barres."));
     const ul=el("ul",{class:"liste"},...items(l.slice(0,10))),plus=l.length>10?el("button",{class:"plus",onclick:()=>{ul.append(...items(l.slice(10)));plus.remove()}},`Afficher ${l.length-10} autres produits`):"";
     z.replaceChildren(ul,plus)}
   catch(x){if(n===essai)z.replaceChildren(el("p",{},x.message))}};
 
-$(".puces").onclick=e=>{const b=e.target.closest("button");if(b){$("#mots").value=b.textContent;$("#recherche").requestSubmit()}};
+const lienCosmetique=q=>{const r=resume(q);return lien({...q,...r},noteTexte(r))};
+// Aliments et cosmétiques sont dans deux bases séparées : la recherche par nom demande laquelle.
+const IDEES={aliments:["Yaourt nature","Pâte à tartiner","Jambon","Céréales","Pain de mie"],cosmetiques:["Crème mains","Gel douche","Shampooing","Dentifrice","Déodorant"]};let typeRecherche="aliments";
+function choisirType(t){
+  if(t===typeRecherche)return;typeRecherche=t;essai++;$(`[name=type][value=${t}]`).checked=true;$("#mots").placeholder=IDEES[t][0].toLowerCase();
+  $("#trouves").replaceChildren(el("p",{class:"doux"},"Quelques idées pour commencer"),el("div",{class:"puces"},...IDEES[t].map(x=>el("button",{type:"button"},x))));
+}
+$("#type").onchange=e=>{choisirType(e.target.value);if($("#mots").value.trim())$("#recherche").requestSubmit()};
+$("#trouves").onclick=e=>{const b=e.target.closest(".puces button");if(b){$("#mots").value=b.textContent;$("#recherche").requestSubmit()}};
 
 /* ---- Historique ---- */
 // Une fiche abîmée garde son ancienne note plutôt que de bloquer la liste.
 function rafraichirHisto(){histo=histo.map(h=>{try{const n=h.p&&resume(h.p);return n&&(n.note!==null||h.note===null)?{...h,...n}:h}catch{return h}})}
-const ligneHisto=h=>lien(h,noteTexte(h),h.marque||"");
+const ligneHisto=(h,sous=[estCosmetique(h.p)?"Cosmétique":"Aliment",h.marque].filter(Boolean).join(" · "))=>lien(h,noteTexte(h),sous);
 function jourDe(t){const d=new Date(t),j=new Date(),m=d.toDateString();if(m===j.toDateString())return"Aujourd'hui";const an=d.getFullYear()!==j.getFullYear();j.setDate(j.getDate()-1);return m===j.toDateString()?"Hier":d.toLocaleDateString("fr-FR",{day:"numeric",month:"long",...(an?{year:"numeric"}:{})})}
 function afficherHisto(){
   rafraichirHisto();
@@ -320,7 +382,7 @@ function afficherHisto(){
   if(!histo.length)return z.replaceChildren(conseil,el("div",{class:"fiche vide"},el("p",{},"Les produits que tu scannes apparaîtront ici."),el("a",{href:"#scanner"},"Scanner un produit")));
   let sur=false;
   const vider=el("button",{class:"discret danger",onclick:()=>{if(!sur){sur=true;vider.textContent="Confirmer : tout effacer";return}retirer(histo.map(h=>h.code),"Historique effacé")}},"Tout effacer");
-  const copier=el("button",{onclick:async()=>{const t=histo.map(h=>[h.code,h.nom,h.note==null?"note impossible":h.plage?`entre ${h.plage.join(" et ")}/100`:(h.estime?"≈":"")+h.note+"/100",h.temps!=null?nb(h.temps)+" s":"",h.alt!=null?h.alt+" alternatives":"","confiance "+(h.confiance||"?")].filter(Boolean).join(" ; ")).join("\n");
+  const copier=el("button",{onclick:async()=>{const t=histo.map(h=>[h.code,h.nom,h.note==null?"note impossible":h.plage?`entre ${h.plage.join(" et ")}/100`:(h.estime?"≈":"")+h.note+"/100",h.temps!=null?nb(h.temps)+" s":"",h.alt!=null?h.alt+" alternatives":"",estCosmetique(h.p)?"cosmétique":"confiance "+(h.confiance||"?")].filter(Boolean).join(" ; ")).join("\n");
     try{await navigator.clipboard.writeText(t);copier.textContent="Résultats copiés"}catch{copier.textContent="Copie refusée par le navigateur"}setTimeout(()=>copier.textContent="Copier mes résultats",2500)}},"Copier mes résultats");
   const jours=new Map;for(const h of histo){const j=jourDe(h.date);jours.set(j,[...jours.get(j)||[],h])}
   z.replaceChildren(conseil,...[...jours].flatMap(([j,l])=>[el("h2",{},j),el("ul",{class:"liste"},...l.map(h=>el("li",{},ligneHisto(h),el("button",{class:"retirer","aria-label":"Retirer "+h.nom,onclick:()=>retirer([h.code],"Produit retiré")},croix()))))]),el("div",{class:"actions"},copier,vider));
@@ -375,6 +437,8 @@ const garder=()=>{detail="mien";ecrireMem("reglages",{reg,strict})};
 for(const k in reg)$("#reglages").append(el("fieldset",{},el("legend",{},NOMS[k]),el("div",{class:"choix"},...(k==="nutrition"?[1,2]:[0,1,2]).map(i=>el("label",{},el("input",{type:"radio",name:"r-"+k,value:i,onchange:()=>{reg[k]=i;garder()}}),el("span",{},["Ignorer","Normal","Important"][i]))))));
 const montrerReglages=()=>{for(const k in reg)$(`[name=r-${k}][value="${reg[k]}"]`).checked=true;$("#strict").checked=strict};montrerReglages();$("#strict").onchange=e=>{strict=e.target.checked;garder()};
 
+$("#cosmetiques").append(el("table",{class:"ticket"},el("tbody",{},...Object.values(NIVEAUX_COSM).map(n=>el("tr",{},el("td",{},el("span",{class:"niveau p-"+n.palier},n.nom),n.regle,n.critere?el("small",{},n.critere):null),el("td",{class:"moins"},"−"+n.perte))))));
+
 // La liste est longue : chaque niveau n'est dessiné qu'à l'ouverture.
 $("#additifs").append(...Object.entries(NIVEAUX).filter(([k])=>k!=="inconnu").map(([k,n])=>{
   const l=Object.entries(ADDITIFS).filter(([,x])=>niveauDe(x)===k);
@@ -392,6 +456,7 @@ function aller(){
   document.querySelectorAll("nav a").forEach(a=>a.hash==="#"+vue?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
   $("#retour").hidden=!pile.length||!["produit","comparer"].includes(vue)&&!premier;
   $("#avec").hidden=!premier||vue==="comparer";if(premier)$("#avec").replaceChildren(`Choisis le deuxième produit, à comparer avec « ${connu(premier).nom} ». `,el("a",{href:"#produit-"+premier},"Annuler"));
+  if(premier&&vue==="rechercher")choisirType(connuCosmetique(premier)?"cosmetiques":"aliments");
   // Une liste de résultats déjà affichée doit mener au bon endroit.
   document.querySelectorAll("#trouves a").forEach(a=>a.setAttribute("href",cible(a.hash.split("-").pop())));
   if(vue==="produit")ouvrir(codes[0]);if(vue==="comparer")codes[1]?ouvrirDuel(...codes):afficherChoix(codes[0]);if(vue==="historique")afficherHisto();

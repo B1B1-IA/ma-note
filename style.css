@@ -131,6 +131,14 @@ section>div>.liste{background:var(--papier);border-radius:24px;padding:4px 16px}
 #retour::before{content:"";display:inline-block;width:10px;height:10px;margin:0 6px 1px 4px;border:solid;border-width:0 0 2.5px 2.5px;transform:rotate(45deg)}
 .faux{padding:4px 0;font-size:.92rem;text-align:left}
 
+/* Cosmétiques */
+.question{margin:16px 0 0;padding:14px;background:#fffc;border-radius:16px}
+.question p{margin:0 0 10px;font-weight:600}
+.question .actions{margin:0}
+.question button{flex:1 1 9rem}
+.ticket small.inci{font-style:italic}
+p+.controle{margin-bottom:12px}
+
 /* Réglages */
 fieldset{border:0;padding:0;margin:0 0 20px;min-width:0}
 legend{padding:0;font-weight:600;margin-bottom:8px}
@@ -189,7 +197,7 @@ a.bouton.large{padding:13px 22px}
 .bilan{margin:0 0 6px;font-size:1.55rem;line-height:1.15;overflow-wrap:anywhere}
 .ecart{border-top:1px solid var(--trait);padding:14px 0}
 h2+.ecart{border-top:0;padding-top:4px}
-.ecart .haut{display:flex;justify-content:space-between;gap:12px;font-weight:600}
+.ecart .haut{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;font-weight:600}
 .ecart .haut span+span{color:var(--gain);text-align:right}
 .ecart .haut .egal{color:var(--doux)}
 .ecart p{margin:6px 0 0}

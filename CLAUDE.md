@@ -16,7 +16,8 @@ Lire `PROJET.md` en premier : but, barème, décisions et journal. Tenir son jou
 
 - Site sans outil de construction ni dépendance : HTML, CSS et JavaScript simples. Le garder ainsi.
 - `bareme.js` : toutes les règles de notation, sans affichage. `app.js` : écrans, caméra, réseau, historique.
-- `additifs.js` et `ciqual.json` sont produits par les scripts de `outils/` : ne pas les modifier à la main.
+- `cosmetique.js` : barème des cosmétiques, séparé de celui des aliments, sans affichage.
+- `additifs.js`, `allergenes.js` et `ciqual.json` sont produits par les scripts de `outils/` : ne pas les modifier à la main.
 - `lecteur.js` et `zxing_reader.wasm` sont une bibliothèque externe : ne pas y toucher.
 - Changer d'écran avec `naviguer("#...")`, jamais avec `location.hash` : sinon l'iPhone redemande la caméra.
 - Nouvelle adresse Internet appelée par l'appli : l'ajouter à la règle de sécurité (Content-Security-Policy) de `index.html`.
@@ -30,7 +31,7 @@ pip install playwright pillow && playwright install chromium
 ./tests/tout.sh
 ```
 
-- `tests/test_bareme.mjs` ne demande que Node : le lancer après chaque changement du barème.
+- `tests/test_bareme.mjs` et `tests/test_cosmetique.mjs` ne demandent que Node : les lancer après chaque changement du barème.
 - Les autres tests ouvrent l'appli dans Chromium avec de faux produits. Si Chromium ne peut pas être installé, le dire et ne pas annoncer que l'affichage est testé.
 - Toute correction ajoute un contrôle qui aurait détecté le problème.
 - Les tests n'appellent pas Internet. Open Food Facts peut être inaccessible depuis l'environnement de travail : dans ce cas, demander à l'auteur d'essayer sur le site.
