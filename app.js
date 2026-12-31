@@ -103,12 +103,11 @@ const vus=new Map(),ouverts=new Set();let courant=null,detail="mien",tour=0,depa
 const connus=new Map();
 // Avec « garde », la même photo est réutilisée quand la fiche se met à jour, pour éviter qu'elle clignote.
 const image=(url,cls,alt,garde)=>{
-  const u=photoSure(url),cle=cls+u,vide=()=>el("div",{class:cls},cls==="photo"?"Pas de photo dans la base":"");
-  if(!u)return vide();if(garde?.has(cle))return garde.get(cle);
+  const u=photoSure(url),cle=cls+u,vide=t=>el("div",{class:cls},cls==="photo"?t:"");
+  if(!u)return vide("Pas de photo dans la base");if(garde?.has(cle))return garde.get(cle);
   const i=el("img",{class:cls+" attente",alt,decoding:"async"});
-  // Photo réduite par Netlify, puis photo d'origine si ce service ne répond pas.
-  i.onload=()=>i.classList.remove("attente");i.onerror=()=>{i.onerror=()=>{const v=vide();garde?.set(cle,v);i.replaceWith(v)};i.src=u};
-  i.src=`/.netlify/images?url=${encodeURIComponent(u)}&w=${cls==="photo"?400:174}`;garde?.set(cle,i);return i};
+  i.onload=()=>i.classList.remove("attente");i.onerror=()=>{const v=vide("Photo indisponible pour le moment");garde?.set(cle,v);i.replaceWith(v)};
+  i.src=u;garde?.set(cle,i);return i};
 async function ouvrir(code){
   const n=++tour,t0=depart||performance.now();depart=0;detail="mien";message("");
   if(vus.has(code)){courant=vus.get(code);courant.t0=performance.now();afficher();enregistrer();return}

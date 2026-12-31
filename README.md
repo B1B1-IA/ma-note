@@ -4,7 +4,9 @@ Application web qui note les produits alimentaires sur 100, explique chaque poin
 
 ## Mise en ligne
 
-Le site https://lovefoods.netlify.app/ est publié par Netlify à chaque modification de la branche `main`. Chaque publication consomme des crédits de l'offre gratuite : regrouper les modifications.
+Le site https://b1b1-ia.github.io/ma-note/ est publié par GitHub Pages à chaque modification de la branche `main`, gratuitement (10 publications par heure au plus).
+
+L'ancienne adresse https://lovefoods.netlify.app/ n'est plus mise à jour : terminer chaque message de modification par `[skip netlify]`.
 
 L'application ne fonctionne pas en ouvrant `index.html` directement : la caméra et la recherche exigent une adresse en https.
 
@@ -22,7 +24,7 @@ Installer l'application avant de scanner : sur iPhone, l'historique de Safari et
 - `ciqual.json` : moyennes officielles Anses (Ciqual 2025).
 - `style.css` : apparence.
 
-- `netlify.toml` : réduction et mise en mémoire des photos.
+- `netlify.toml` : bloque les publications sur l'ancien hébergeur.
 
 ## Sources
 

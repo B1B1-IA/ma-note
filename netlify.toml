@@ -1,3 +1,3 @@
-# Les photos passent par Netlify, qui les réduit et les garde en mémoire : le serveur d'Open Food Facts est parfois très lent.
-[images]
-  remote_images = ['https://images\.openfoodfacts\.(org|net)/.*']
+# Le site est publié par GitHub Pages. Cette règle annule toute publication sur Netlify, pour ne plus consommer de crédits.
+[build]
+  ignore = "exit 0"
