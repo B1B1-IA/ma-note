@@ -46,4 +46,10 @@ with sync_playwright() as p:
             pg.goto(B+"#"+v2);pg.evaluate(f"document.documentElement.style.fontSize='{taille}'");pg.wait_for_timeout(500)
             assert pg.evaluate("document.documentElement.scrollWidth")<=w,(w,v2,pg.evaluate("document.documentElement.scrollWidth"))
             assert pg.evaluate("[...document.querySelectorAll('nav a')].every(a=>a.scrollWidth<=a.clientWidth+1)"),(w,v2)
+    # Barre flottante : la fin de chaque écran reste lisible au-dessus d'elle, et le bandeau « Annuler » ne la recouvre pas
+    pg.set_viewport_size({"width":390,"height":844})
+    for v2 in("scanner","historique","reglages","produit-"+PROV):
+        pg.goto(B+"#"+v2);pg.evaluate("document.documentElement.style.fontSize=''");pg.wait_for_timeout(500);pg.evaluate("scrollTo(0,99999)");pg.wait_for_timeout(100)
+        bas_page,menu=pg.evaluate("[document.querySelector('.vue:not([hidden])').getBoundingClientRect().bottom,document.querySelector('nav').getBoundingClientRect().top]");assert bas_page<=menu,(v2,bas_page,menu)
+    pg.goto(B+"#historique");pg.click("#liste .retirer >> nth=0");x=pg.locator("#annuler").bounding_box();assert x["y"]+x["height"]<=pg.locator("nav").bounding_box()["y"],x
     assert not errs,errs;print("design ok",bas,haut);b.close()
