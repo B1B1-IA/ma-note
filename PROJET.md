@@ -74,6 +74,15 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 - Fiches en français d'abord. Les codes australiens et néo-zélandais (93 et 94) passent après : la base les dit parfois vendus en France.
 - Un jus de citron ne remplace jamais un autre jus.
 
+## Comparaison de deux produits (version 2, pas encore en ligne)
+
+- Départ : la fiche d'un produit. Le deuxième se scanne, se cherche par nom ou se prend dans l'historique.
+- La comparaison suit « Ma note », avec les réglages de chacun.
+- Pas de gagnant à 5 points d'écart ou moins : les fiches sont parfois incomplètes.
+- Note provisoire (additifs ou transformation inconnus) : un gagnant seulement s'il garde plus de 5 points d'avance dans le pire des cas.
+- Un produit rappelé depuis moins d'un an n'est jamais présenté comme le meilleur choix.
+- Un produit sans note se compare seulement sur ses valeurs pour 100 g.
+
 ## Choix techniques, en mots simples
 
 | Choix | Raison | Limite connue |
@@ -96,13 +105,16 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 
 ## Journal
 
-**Étape en cours :** version 1 validée le 31/12/2026.
+**Étape en cours :** version 2, comparaison de deux produits. Interface et logique validées, sur la branche `comparer-deux-produits`. Rien n'est en ligne.
 
 **Décisions validées**
 
 - 30/12/2026 : vision, périmètre, poids 50 / 25 / 20 / 5, note de base et note personnalisée, mode strict au choix.
 - 31/12/2026 : cinq niveaux d'additifs, limites et exceptions ci-dessus, passage à GitHub Pages, affichage en kcal, icône en tablette de chocolat.
 - 31/12/2026 : version 1 validée, suite du projet dans Claude Code.
+- 31/12/2026 : première fonction de la version 2 : comparer deux produits, car les notes existent déjà et la question se pose en rayon. Maquette validée.
+- 31/12/2026 : pas de gagnant à 5 points d'écart ou moins, et comparaison selon « Ma note ».
+- 31/12/2026 : logique de la comparaison validée, avec la règle des notes provisoires.
 
 **Points ouverts**
 
@@ -110,8 +122,10 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 - Faire essayer l'appli à un proche, sans explication.
 - Affichage d'une vraie alerte de rappel : testé seulement avec de fausses données.
 
-**Idées pour la version 2** : comparer deux produits, allergènes, cosmétiques (barème séparé), App Store, disponibilité par magasin, profils multiples, statistiques.
+- Comparaison : décider si le deuxième produit entre dans l'historique (étape données).
 
-**Prochaine action :** choisir la première fonction de la version 2.
+**Idées pour la version 2** : allergènes, cosmétiques (barème séparé), App Store, disponibilité par magasin, profils multiples, statistiques.
+
+**Prochaine action :** étape données de la comparaison.
 
 **À retenir pour la suite :** essayer sur un vrai iPhone dès le premier échantillon, et noter de vrais produits le plus tôt possible.

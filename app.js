@@ -123,7 +123,10 @@ async function chercherRappels(etat){
   try{const r=await lire(url(`gtin=${code}`)).catch(()=>lire(url(`gtin="${etat.p.code}"`)));if(!Array.isArray(r?.results))throw 0;etat.rappels=r.results.map(x=>({date:new Date(x.date_publication),motif:texte(x.motif_rappel),lien:/^https:\/\/rappel\.conso\.gouv\.fr\//.test(x.lien_vers_la_fiche_rappel||"")?x.lien_vers_la_fiche_rappel:"https://rappel.conso.gouv.fr"})).sort((a,b)=>b.date-a.date)}
   catch{etat.rappels="erreur"}
   if(courant===etat&&adresse==="#produit-"+etat.p.code)afficher();
+  if(duel?.includes(etat)&&adresse==="#comparer-"+duel.map(x=>x.p.code).join("-"))afficherDuel();
 }
+const rappelsRecents=etat=>Array.isArray(etat.rappels)?etat.rappels.filter(x=>x.date>Date.now()-365*864e5):[];
+const alerteRappel=(etat,titre)=>{const[x]=rappelsRecents(etat);return x?el("div",{class:"fiche alerte",role:"alert"},el("h2",{},titre),el("p",{},`${x.date.toLocaleDateString("fr-FR")} : ${x.motif||"motif non précisé"}.`),el("p",{},"Seuls certains lots sont concernés. Compare le numéro de lot de ton produit avec la fiche officielle avant de le consommer."),el("a",{href:x.lien,rel:"noopener"},"Voir la fiche officielle RappelConso")):null};
 
 /* ---- Fiche produit ---- */
 const vus=new Map(),ouverts=new Set();let courant=null,detail="mien",tour=0,depart=0;
@@ -139,16 +142,21 @@ const image=(url,miroir,cls,alt,garde)=>{
   const essayer=()=>{clearTimeout(delai);const s=suite.shift();if(!s){const v=vide("Photo indisponible pour le moment");garde?.set(cle,v);i.replaceWith(v);return}
     const rate=()=>{if(s===u)panne=true;essayer()};i.onerror=rate;i.src=s;if(s===u&&suite.length)delai=setTimeout(rate,2500)};
   i.onload=()=>{clearTimeout(delai);i.classList.remove("attente")};essayer();garde?.set(cle,i);return i};
+// Fiche complète d'un produit, ou rien s'il est absent de la base.
+async function charger(code){
+  if(vus.has(code))return vus.get(code);
+  const r=await lire(`${API}api/v2/product/${code}.json?fields=${CHAMPS}`),p=r?.product;if(!p||r.status===0)return null;
+  p.code=code;completer(p);p.ref=await referenceCiqual(p);const etat={p,pool:null,photos:new Map()};vus.set(code,etat);return etat;
+}
 async function ouvrir(code){
   const n=++tour,t0=depart||performance.now();depart=0;detail="mien";message("");
   if(vus.has(code)){courant=vus.get(code);courant.t0=performance.now();afficher();enregistrer();return}
   courant=null;const k=connus.get(code);
   $("#resultat").replaceChildren(k?el("div",{class:"fiche"},el("div",{class:"identite"},image(k.image,k.miroir,"photo",""),el("div",{},el("h2",{class:"nom"},k.nom))),cadran()):el("p",{},"Recherche du produit…"));
   try{
-    const r=await lire(`${API}api/v2/product/${code}.json?fields=${CHAMPS}`);if(n!==tour)return;
-    const p=r?.product;
-    if(!p||r.status===0){$("#resultat").replaceChildren(el("div",{class:"fiche"},el("h2",{},"Produit absent de la base"),el("p",{},`Aucune fiche pour le code ${code}. Vérifie les chiffres, ou ajoute le produit sur Open Food Facts pour aider tout le monde.`),el("div",{class:"actions"},el("a",{class:"bouton",href:"#scanner"},"Scanner un autre produit"),el("a",{href:`https://fr.openfoodfacts.org/produit/${code}`,rel:"noopener"},"Voir sur Open Food Facts"))));return}
-    p.code=code;completer(p);p.ref=await referenceCiqual(p);if(n!==tour)return;courant={p,pool:null,photos:new Map(),t0:performance.now()};vus.set(code,courant);afficher();courant.temps=(performance.now()-t0)/1000;enregistrer();
+    const etat=await charger(code);if(n!==tour)return;
+    if(!etat){$("#resultat").replaceChildren(el("div",{class:"fiche"},el("h2",{},"Produit absent de la base"),el("p",{},`Aucune fiche pour le code ${code}. Vérifie les chiffres, ou ajoute le produit sur Open Food Facts pour aider tout le monde.`),el("div",{class:"actions"},el("a",{class:"bouton",href:"#scanner"},"Scanner un autre produit"),el("a",{href:`https://fr.openfoodfacts.org/produit/${code}`,rel:"noopener"},"Voir sur Open Food Facts"))));return}
+    courant=etat;courant.t0=performance.now();afficher();courant.temps=(performance.now()-t0)/1000;enregistrer();
   }catch(e){if(n===tour)$("#resultat").replaceChildren(el("div",{class:"fiche"},el("p",{},e.message),el("button",{class:"fort",onclick:()=>ouvrir(code)},"Réessayer")))}
 }
 // Ce qui dépend du barème et des réglages, recalculé à chaque ouverture de l'historique.
@@ -166,15 +174,15 @@ function afficher(){
   const{p}=courant,base=noter(p),mien=noter(p,reg,strict),z=$("#resultat"),ctl=controler(p);
   const identite=el("div",{class:"identite"},image(p.image_front_url||p.image_front_small_url,miroirDe(p),"photo","Photo du produit : "+nomDe(p),courant.photos),el("div",{},el("h2",{class:"nom"},nomDe(p)),el("p",{class:"doux"},[texte(p.brands),texte(p.quantity)].filter(Boolean).join(", ")),el("p",{class:"doux"},"Code "+p.code)));
   identite.lastChild.append(el("button",{class:"discret faux",onclick:()=>{histo=histo.filter(h=>h.code!==p.code);ecrireMem("historique",histo);annonce="Produit retiré de ton historique. Scanne de nouveau, ou compare les chiffres avec ceux de l'emballage.";naviguer("#scanner")}},"Ce n'est pas mon produit"));
-  const cmp=comparer(p),rap=courant.rappels,an=Date.now()-365*864e5,recents=Array.isArray(rap)?rap.filter(x=>x.date>an):[];
+  const cmp=comparer(p),rap=courant.rappels,recents=rappelsRecents(courant),versDuel=el("a",{class:"bouton large",href:"#comparer-"+p.code},"Comparer avec un autre produit");
   if(!rap)chercherRappels(courant);
-  const alerte=recents.length?el("div",{class:"fiche alerte",role:"alert"},el("h2",{},"Ce code-barres a fait l'objet d'un rappel"),el("p",{},`${recents[0].date.toLocaleDateString("fr-FR")} : ${recents[0].motif||"motif non précisé"}.`),el("p",{},"Seuls certains lots sont concernés. Compare le numéro de lot de ton produit avec la fiche officielle avant de le consommer."),el("a",{href:recents[0].lien,rel:"noopener"},"Voir la fiche officielle RappelConso")):null;
+  const alerte=alerteRappel(courant,"Ce code-barres a fait l'objet d'un rappel");
   const pied=el("div",{class:"fiche"},el("h2",{},`Confiance dans les données : ${ctl.niveau}`),el("ul",{class:"controle"},...ctl.points.map(x=>el("li",{class:x.ok?"ok":"non"},x.texte)),
       !rap?el("li",{},"Rappels de produits : vérification…"):rap==="erreur"?el("li",{class:"non"},"Rappels de produits : vérification impossible pour le moment"):recents.length?el("li",{class:"non"},"Rappel récent publié sur RappelConso"):el("li",{class:"ok"},rap.length?`Dernier rappel connu : ${rap[0].date.toLocaleDateString("fr-FR")}`:"Aucun rappel trouvé pour ce code-barres sur RappelConso")),
     cmp.length?el("div",{},el("h3",{},"Comparé à la moyenne officielle"),el("p",{class:"doux"},`« ${p.ref.nom} », table Ciqual 2025 de l'Anses, pour 100 g.`),el("table",{class:"ticket trois"},el("thead",{},el("tr",{},el("th",{},"Nutriment"),el("th",{},"Produit"),el("th",{},"Moyenne"))),el("tbody",{},...cmp.map(l=>el("tr",{},el("td",{},l.nom),el("td",{},nb(l.produit)+" g"),el("td",{},nb(l.moyenne)+" g")))))):null,
     el("div",{class:"actions"},el("a",{class:"discret",href:`https://fr.openfoodfacts.org/produit/${p.code}`,rel:"noopener"},"Fiche Open Food Facts")));
   if(!base){const nova=+p.nova_group,add=(p.additives_tags||[]).map(codeAdditif).filter(Boolean);
-    z.replaceChildren(...[alerte,el("div",{class:"fiche"},identite,el("h2",{},"Pas de note pour ce produit"),el("p",{},nutriscoreDe(p).raison),connues(p).length?el("p",{},`Valeurs connues pour 100 g : ${connues(p).join(", ")}.`):null,nova?el("p",{},`Transformation : groupe Nova ${nova} sur 4.`):null,add.length?el("p",{},`Additifs déclarés : ${[...new Set(add)].map(x=>"E"+x).join(", ")}.`):null),/^Il manque/.test(nutriscoreDe(p).raison)?carteSemblables(courant):null,pied].filter(Boolean));return}
+    z.replaceChildren(...[alerte,el("div",{class:"fiche"},identite,el("h2",{},"Pas de note pour ce produit"),el("p",{},nutriscoreDe(p).raison),connues(p).length?el("p",{},`Valeurs connues pour 100 g : ${connues(p).join(", ")}.`):null,nova?el("p",{},`Transformation : groupe Nova ${nova} sur 4.`):null,add.length?el("p",{},`Additifs déclarés : ${[...new Set(add)].map(x=>"E"+x).join(", ")}.`):null,versDuel),/^Il manque/.test(nutriscoreDe(p).raison)?carteSemblables(courant):null,pied].filter(Boolean));return}
   const r=detail==="base"?base:mien,corps=r.blocs.map(b=>el("details",{class:"critere",...(ouverts.has(b.cle)?{open:""}:{}),ontoggle:e=>e.target.open?ouverts.add(b.cle):ouverts.delete(b.cle)},
     el("summary",{},el("span",{class:"haut"},el("span",{},NOMS[b.cle]),el("span",{},`${nb(b.points)} / ${nb(b.max)}`)),jauge(b.points,b.max)),
     b.note?el("p",{class:"doux"},b.note):null,
@@ -188,7 +196,7 @@ function afficher(){
   const tete=el("div",{class:"fiche tete p-"+(r.partielle.length?0:palier(r.note))},identite,cadran(r,courant.t0),
     el("div",{class:"onglets"},onglet("mien","Ma note",mien),onglet("base","Note de base",base)),
     el("p",{class:"seconde"},detail==="base"?"La même pour tout le monde":"Calculée avec tes réglages"),
-    manques.length?el("div",{class:"estime"},el("b",{},"Note estimée : il manque des données sur la fiche"),el("ul",{},...manques.map(x=>el("li",{},x[0].toUpperCase()+x.slice(1)+"."))),r.partielle.length?el("p",{},`Selon ces critères, la vraie note serait entre ${r.plage[0]} et ${r.plage[1]}.`):null,el("p",{},`Valeurs connues pour 100 g : ${connues(p).join(", ")}.`)):null);
+    manques.length?el("div",{class:"estime"},el("b",{},"Note estimée : il manque des données sur la fiche"),el("ul",{},...manques.map(x=>el("li",{},x[0].toUpperCase()+x.slice(1)+"."))),r.partielle.length?el("p",{},`Selon ces critères, la vraie note serait entre ${r.plage[0]} et ${r.plage[1]}.`):null,el("p",{},`Valeurs connues pour 100 g : ${connues(p).join(", ")}.`)):null,versDuel);
   const ticket=el("div",{class:"fiche"},el("h2",{},"Où partent les points"),el("p",{class:"doux"},detail==="base"?"Détail de la note de base":"Détail de « Ma note »"),...corps);
   let alt=null;
   if(mien.note<60){
@@ -202,7 +210,69 @@ function afficher(){
   }
   z.replaceChildren(...[alerte,tete,mien.partielle.length>1?carteSemblables(courant):null,alt,ticket,pied].filter(Boolean));
 }
-function lien(q,note,sous,garde){const img=q.image_front_small_url||q.image;connus.set(String(q.code),{nom:q.nom||nomDe(q),image:img,miroir:miroirDe(q)});return el("a",{href:"#produit-"+q.code},image(img,miroirDe(q),"vignette","",garde),note!=null?el("span",{class:"mini p-"+(/\d/.test(note)&&!q.partiel?palier(+String(note).replace("≈","")):0)},String(note)):null,el("span",{},q.nom||nomDe(q),el("br"),el("span",{class:"doux"},sous??[texte(q.brands),texte(q.quantity)].filter(Boolean).join(", "))))}
+function lien(q,note,sous,garde){const img=q.image_front_small_url||q.image;connus.set(String(q.code),{nom:q.nom||nomDe(q),image:img,miroir:miroirDe(q)});return el("a",{href:cible(q.code)},image(img,miroirDe(q),"vignette","",garde),note!=null?el("span",{class:"mini p-"+(/\d/.test(note)&&!q.partiel?palier(+String(note).replace("≈","")):0)},String(note)):null,el("span",{},q.nom||nomDe(q),el("br"),el("span",{class:"doux"},sous??[texte(q.brands),texte(q.quantity)].filter(Boolean).join(", "))))}
+
+/* ---- Comparaison de deux produits ---- */
+// « premier » vient de l'adresse (#comparer-CODE, #scanner-CODE, #rechercher-CODE) : le prochain produit choisi lui sera comparé.
+let premier="",duel=null;
+const cible=code=>premier?`#comparer-${premier}-${code}`:"#produit-"+code;
+const connu=code=>histo.find(h=>h.code===code)||connus.get(code)||{nom:"Code "+code};
+const noteTexte=h=>h.note==null?"–":(h.estime?"≈":"")+h.note;
+function afficherChoix(code){
+  rafraichirHisto();premier=code;duel=null;
+  const h=connu(code),autres=histo.filter(x=>x.code!==code).slice(0,20);
+  $("#duel").replaceChildren(el("h1",{},"Avec quel produit ?"),
+    el("div",{class:"fiche"},el("div",{class:"identite"},image(h.image,h.miroir,"vignette",""),el("div",{},el("b",{},h.nom),el("p",{class:"doux"},"Premier produit"+(h.note!=null?`, noté ${noteTexte(h)}/100`:""))))),
+    el("button",{class:"fort large",onclick:()=>{naviguer("#scanner-"+code);demarrer()}},"Scanner le deuxième produit"),
+    el("a",{class:"bouton clair large",href:"#rechercher-"+code},"Chercher par nom"),
+    el("h2",{},"Dans ton historique"),
+    autres.length?el("ul",{class:"liste"},...autres.map(x=>el("li",{},ligneHisto(x)))):el("div",{class:"fiche vide"},el("p",{},"Aucun autre produit pour l'instant. Scanne le deuxième pour les comparer.")));
+}
+async function ouvrirDuel(a,b){
+  const n=++tour;depart=0;duel=null;
+  if(a===b){afficherChoix(a);return message("C'est le même produit. Choisis-en un autre pour comparer.")}
+  $("#duel").replaceChildren(el("p",{},"Comparaison en cours…"));
+  try{
+    const l=await Promise.all([charger(a),charger(b)]);if(n!==tour)return;
+    if(l.includes(null)){afficherChoix(l[0]?a:b);return message(`Aucune fiche pour le code ${l[0]?b:a} dans Open Food Facts. Essaie un autre produit, ou cherche-le par son nom.`)}
+    duel=l;afficherDuel();
+  }catch(e){if(n===tour)$("#duel").replaceChildren(el("div",{class:"fiche"},el("p",{},e.message),el("button",{class:"fort",onclick:()=>ouvrirDuel(a,b)},"Réessayer")))}
+}
+// Noms courts des colonnes : premier mot du nom, sinon la marque, sinon l'ordre.
+function nomsCourts(ps){
+  const mot=t=>t.split(/[\s,]+/).find(m=>m.length>2)||"";
+  return[ps.map(p=>nomDe(p)==="Produit sans nom"?"":mot(nomDe(p))),ps.map(p=>mot(texte(p.brands)))].find(([x,y])=>x&&y&&simple(x)!==simple(y))||["Premier","Second"];
+}
+function afficherDuel(){
+  const ps=duel.map(x=>x.p),{r,gagnant,ecart}=departager(...ps,reg,strict),noms=nomsCourts(ps),alertes=duel.map(x=>alerteRappel(x,"Rappel : "+nomDe(x.p)));
+  duel.forEach(x=>{if(!x.rappels)chercherRappels(x)});
+  // Un produit rappelé n'est jamais présenté comme le meilleur choix.
+  const rappel=alertes.some(Boolean)&&(gagnant<0||alertes[gagnant]),mieux=rappel?-1:gagnant,sans=ps.filter((p,i)=>!r[i]),pts=n=>`${n} point${n>1?"s":""}`,flou=r.some(x=>x?.partielle.length),estime=r.some(x=>x&&approx(x));
+  const titre=rappel?"Vérifie d'abord le rappel":sans.length?"Impossible de les départager":mieux>=0?`${nomDe(ps[mieux])}\u00a0: ${flou?"au moins ":""}${pts(ecart)} de plus`:flou?"Impossible de les départager":ecart?"Les deux se valent":"Même note";
+  const sous=rappel?(gagnant>=0?`${nomDe(ps[gagnant])} est mieux noté, mais son code-barres a fait l'objet d'un rappel.`:"Un de ces codes-barres a fait l'objet d'un rappel.")
+    :sans.length?`${sans.map(nomDe).join(" et ")} : pas de note. ${sans.length===1?nutriscoreDe(sans[0]).raison+" ":""}Compare plutôt les valeurs ci-dessous.`
+    :mieux>=0?"Avec tes réglages."+(flou||estime?" Une note au moins est estimée (≈), car il manque des données.":"")
+    :flou?"Il manque trop de données sur une des fiches : la vraie note pourrait changer le résultat."
+    :ecart?`${pts(ecart)} d'écart${estime?", avec une note estimée (≈)":""} : trop peu pour les départager.`:"Regarde le détail ci-dessous pour choisir.";
+  const cote=(p,i)=>{const x=r[i],provisoire=x?.partielle.length;return el("div",{class:`cote p-${x&&!provisoire?palier(x.note):0}${mieux===i?" mieux":""}`},image(p.image_front_small_url||p.image_front_url,miroirDe(p),"photo","Photo du produit : "+nomDe(p),duel[i].photos),
+    el("h2",{},el("a",{href:"#produit-"+p.code},nomDe(p))),el("span",{class:"doux"},[texte(p.brands),texte(p.quantity)].filter(Boolean).join(", ")),
+    el("span",{class:"n"},x?(approx(x)?"≈":"")+x.note:"–"),el("span",{class:"m"},!x?"Pas de note":provisoire?"Provisoire":VERDICTS[palier(x.note)]),el("a",{class:"discret",href:"#comparer-"+ps[1-i].code,"aria-label":"Changer "+nomDe(p)},"Changer"))};
+  const cartes=[...alertes,el("div",{class:"fiche tete p-"+(mieux>=0&&!r[mieux].partielle.length?palier(r[mieux].note):0)},el("h1",{class:"bilan"},titre),el("p",{},sous),el("div",{class:"duo"},...ps.map(cote)))];
+  if(!sans.length){
+    const blocs=Object.keys(NOMS).map(k=>({k,l:r.map(x=>x.blocs.find(b=>b.cle===k))})).filter(x=>x.l.some(Boolean)).map(x=>({...x,e:x.l.every(Boolean)&&!flou?x.l[0].points-x.l[1].points:0})).sort((x,y)=>Math.abs(y.e)-Math.abs(x.e));
+    const rang=(i,contenu,valeur)=>el("div",{class:"rang"},el("span",{},noms[i]),contenu,el("span",{},valeur));
+    const avantage=e=>Math.abs(e)<.05?el("span",{class:"egal"},"Égalité"):el("span",{},`+${nb(Math.abs(e))} ${noms[e>0?0:1]}`);
+    cartes.push(el("div",{class:"fiche"},el("h2",{},"D'où vient l'écart"),...blocs.map(({k,l,e})=>el("div",{class:"ecart"},el("div",{class:"haut"},el("span",{},NOMS[k]),flou?null:avantage(e)),...l.map((b,i)=>b?rang(i,jauge(b.points,b.max),`${nb(b.points)} / ${nb(b.max)}`):rang(i,el("span",{class:"doux"},"Donnée absente de la fiche"),"–")))),
+      // Sans cette ligne, le total des critères ne tomberait pas sur la note.
+      r.some(x=>x.plafond)?el("div",{class:"ecart"},el("div",{class:"haut"},el("span",{},"Note limitée")),...r.map((x,i)=>x.plafond?el("p",{class:"doux"},`${noms[i]} : −${nb(x.plafond)}. ${x.limite}, ${x.max} au plus.`):null)):null));
+  }
+  const v=ps.map(valeursComparees),ligne=(nom,k)=>{const x=v.map(o=>o[k]),bas=k!=="energy"&&x.every(n=>n!==null)&&x[0]!==x[1]?(x[0]<x[1]?0:1):-1;return el("tr",{},el("th",{scope:"row"},nom),...x.map((n,i)=>el("td",{class:i===bas?"bas":""},n===null?"inconnu":enClair(n,UNITES[k]||"g"))))};
+  const additifs=p=>{const l=[...new Set((p.additives_tags||[]).map(codeAdditif).filter(Boolean))];return l.length?l.map(x=>"E"+x).join(", "):p.ingredients_text?"aucun":"inconnu"};
+  const verif=duel.some(x=>!x.rappels)?"Rappels de produits : vérification…":duel.some(x=>x.rappels==="erreur")?"Rappels de produits : vérification impossible pour le moment.":alertes.some(Boolean)?"":"Aucun rappel de moins d'un an trouvé pour ces codes-barres.";
+  cartes.push(el("div",{class:"fiche"},el("h2",{},"Pour 100 g ou 100 ml"),el("table",{class:"cent"},el("thead",{},el("tr",{},el("td",{}),...noms.map(n=>el("th",{scope:"col"},n)))),el("tbody",{},ligne("Sucres","sugars"),ligne("Graisses saturées","saturated_fat"),ligne("Sel","salt"),ligne("Calories","energy"),el("tr",{},el("th",{scope:"row"},"Additifs"),...ps.map(p=>el("td",{},additifs(p)))))),el("p",{class:"doux"},"✓ indique la valeur la plus basse des deux."),verif?el("p",{class:"doux"},verif):null),
+    el("a",{class:"bouton clair large",href:"#comparer-"+ps[0].code},"Comparer avec un autre produit"));
+  $("#duel").replaceChildren(...cartes.filter(Boolean));
+}
 
 /* ---- Recherche par nom ---- */
 let essai=0;
@@ -217,9 +287,11 @@ $("#recherche").onsubmit=async e=>{e.preventDefault();$("#mots").blur();const n=
 $(".puces").onclick=e=>{const b=e.target.closest("button");if(b){$("#mots").value=b.textContent;$("#recherche").requestSubmit()}};
 
 /* ---- Historique ---- */
+// Une fiche abîmée garde son ancienne note plutôt que de bloquer la liste.
+function rafraichirHisto(){histo=histo.map(h=>{try{const n=h.p&&resume(h.p);return n&&(n.note!==null||h.note===null)?{...h,...n}:h}catch{return h}})}
+const ligneHisto=h=>lien(h,noteTexte(h),[h.marque,new Date(h.date).toLocaleDateString("fr-FR",{day:"numeric",month:"long"})].filter(Boolean).join(", "));
 function afficherHisto(){
-  // Une fiche abîmée garde son ancienne note plutôt que de bloquer la liste.
-  histo=histo.map(h=>{try{const n=h.p&&resume(h.p);return n&&(n.note!==null||h.note===null)?{...h,...n}:h}catch{return h}});
+  rafraichirHisto();
   const z=$("#liste"),iphone=/iPhone|iPad/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1;
   const conseil=iphone&&!navigator.standalone?el("p",{class:"message info"},"Tu utilises l'application dans le navigateur. Pour garder ton historique, touche « Partager », puis « Sur l'écran d'accueil », et ouvre-la toujours depuis son icône. En navigation privée, l'historique s'efface à la fermeture."):"";
   if(!histo.length)return z.replaceChildren(conseil,el("div",{class:"fiche vide"},el("p",{},"Les produits que tu scannes apparaîtront ici."),el("a",{href:"#scanner"},"Scanner un produit")));
@@ -227,7 +299,7 @@ function afficherHisto(){
   const vider=el("button",{class:"discret",onclick:()=>{if(!sur){sur=true;vider.textContent="Confirmer : tout effacer";return}histo=[];ecrireMem("historique",histo);afficherHisto()}},"Tout effacer");
   const copier=el("button",{onclick:async()=>{const t=histo.map(h=>[h.code,h.nom,h.note==null?"note impossible":(h.estime?"≈":"")+h.note+"/100",h.temps!=null?nb(h.temps)+" s":"",h.alt!=null?h.alt+" alternatives":"","confiance "+(h.confiance||"?")].filter(Boolean).join(" ; ")).join("\n");
     try{await navigator.clipboard.writeText(t);copier.textContent="Résultats copiés"}catch{copier.textContent="Copie refusée par le navigateur"}setTimeout(()=>copier.textContent="Copier mes résultats",2500)}},"Copier mes résultats");
-  z.replaceChildren(conseil,el("ul",{class:"liste"},...histo.map(h=>el("li",{},lien(h,h.note==null?"–":(h.estime?"≈":"")+h.note,[h.marque,new Date(h.date).toLocaleDateString("fr-FR",{day:"numeric",month:"long"})].filter(Boolean).join(", ")),el("button",{class:"retirer","aria-label":"Retirer "+h.nom,onclick:()=>{histo=histo.filter(x=>x.code!==h.code);ecrireMem("historique",histo);afficherHisto()}},croix())))),el("div",{class:"actions"},copier,vider));
+  z.replaceChildren(conseil,el("ul",{class:"liste"},...histo.map(h=>el("li",{},ligneHisto(h),el("button",{class:"retirer","aria-label":"Retirer "+h.nom,onclick:()=>{histo=histo.filter(x=>x.code!==h.code);ecrireMem("historique",histo);afficherHisto()}},croix())))),el("div",{class:"actions"},copier,vider));
 }
 
 /* ---- Caméra ---- */
@@ -262,7 +334,7 @@ async function demarrer(){
         try{c=(await d.detect(v)).map(x=>x.rawValue).find(codeValide)||"";rates=0}catch(e){if(++rates>5)throw e}
         if(s!==session)return;
         // Deux lectures identiques de suite, pour écarter les erreurs de lecture.
-        if(c&&c===avant){navigator.vibrate?.(60);arreter();depart=performance.now();naviguer("#produit-"+c);return}
+        if(c&&c===avant){navigator.vibrate?.(60);arreter();depart=performance.now();naviguer(cible(c));return}
         if(c)avant=c;
         if(performance.now()-debut>12000)$("#aide").textContent="Rien de lu ? Éloigne un peu le téléphone, évite les reflets, ou tape les chiffres.";
       }
@@ -272,7 +344,7 @@ async function demarrer(){
 }
 $("#camera").onclick=()=>flux?arreter():demarrer();
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&flux)arreter()});
-$("#saisie").onsubmit=e=>{e.preventDefault();const c=$("#code").value.replace(/\D/g,"");if(!codeValide(c))return message("Ce code-barres n'est pas valide. Recopie les 8 ou 13 chiffres imprimés sous les barres.");$("#code").value="";$("#code").blur();depart=performance.now();const h="#produit-"+c;adresse===h?ouvrir(c):naviguer(h)};
+$("#saisie").onsubmit=e=>{e.preventDefault();const c=$("#code").value.replace(/\D/g,"");if(!codeValide(c))return message("Ce code-barres n'est pas valide. Recopie les 8 ou 13 chiffres imprimés sous les barres.");$("#code").value="";$("#code").blur();depart=performance.now();const h=cible(c);adresse===h?ouvrir(c):naviguer(h)};
 
 /* ---- Réglages ---- */
 const garder=()=>{detail="mien";ecrireMem("reglages",{reg,strict})};
@@ -289,12 +361,16 @@ $("#additifs").append(...Object.entries(NIVEAUX).filter(([k])=>k!=="inconnu").ma
 /* ---- Navigation ---- */
 let annonce="",vueAvant="";const positions={};history.scrollRestoration="manual";
 function aller(){
-  const h=adresse.slice(1),code=h.startsWith("produit-")?h.slice(8):"",vue=code&&codeValide(code)?"produit":["scanner","rechercher","historique","reglages"].includes(h)?h:"scanner";
+  const h=adresse.slice(1),m=/^(produit|comparer|scanner|rechercher)((?:-\d+)+)$/.exec(h),codes=m?m[2].slice(1).split("-"):[],bon=codes.length>0&&codes.every(codeValide)&&codes.length<=(m[1]==="comparer"?2:1);
+  const vue=bon?m[1]:["scanner","rechercher","historique","reglages"].includes(h)?h:"scanner";premier=bon&&vue!=="produit"&&codes.length===1?codes[0]:"";
   if(vue!=="scanner")arreter();positions[vueAvant]=scrollY;vueAvant=vue;tour++;message(annonce,true);const haut=annonce?0:positions[vue]||0;annonce="";
   document.querySelectorAll(".vue").forEach(v=>v.hidden=v.id!=="v-"+vue);
   document.querySelectorAll("nav a").forEach(a=>a.hash==="#"+vue?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
-  $("#retour").hidden=!pile.length;
-  if(vue==="produit")ouvrir(code);if(vue==="historique")afficherHisto();
+  $("#retour").hidden=!pile.length||!["produit","comparer"].includes(vue)&&!premier;
+  $("#avec").hidden=!premier||vue==="comparer";if(premier)$("#avec").replaceChildren(`Choisis le deuxième produit, à comparer avec « ${connu(premier).nom} ». `,el("a",{href:"#produit-"+premier},"Annuler"));
+  // Une liste de résultats déjà affichée doit mener au bon endroit.
+  document.querySelectorAll("#trouves a").forEach(a=>a.setAttribute("href",cible(a.hash.split("-").pop())));
+  if(vue==="produit")ouvrir(codes[0]);if(vue==="comparer")codes[1]?ouvrirDuel(...codes):afficherChoix(codes[0]);if(vue==="historique")afficherHisto();
   scrollTo(0,["rechercher","historique"].includes(vue)?haut:0);
 }
 addEventListener("hashchange",()=>{adresse=location.hash;aller()});

@@ -285,3 +285,13 @@ function rayonsCommuns(l){
   const rang=t=>{const p=c.filter(x=>x.includes(t)).map(x=>x.indexOf(t)/x.length);return p.reduce((a,b)=>a+b,0)/p.length};
   return[...n].filter(([t,k])=>k>=c.length/2&&/^[a-z]{2}:[a-z0-9-]+$/.test(t)).map(x=>x[0]).sort((a,b)=>rang(a)-rang(b));
 }
+// Comparaison de deux produits. 5 points d'écart ou moins : pas de gagnant (choix de l'auteur, car les fiches sont parfois incomplètes).
+const ECART_NET=5;
+function departager(a,b,reg={},strict=false){
+  const r=[a,b].map(p=>noter(p,reg,strict));if(!r[0]||!r[1])return{r,gagnant:-1,ecart:null};
+  // Note provisoire : on compare le pire cas de l'un au meilleur cas de l'autre.
+  const[x,y]=r.map(n=>n.partielle.length?n.plage:[n.note,n.note]),d=[x[0]-y[1],y[0]-x[1]],gagnant=d.findIndex(e=>e>ECART_NET);
+  return{r,gagnant,ecart:gagnant<0?Math.abs(r[0].note-r[1].note):d[gagnant]};
+}
+// Valeurs qui ont servi à la note : celles de la boisson prête pour une poudre.
+function valeursComparees(p){const v=nutriscoreDe(p).valeurs;return v||(w=>({...w,energy:kcalDe(p)??w.energy}))(valeursDe(p))}
