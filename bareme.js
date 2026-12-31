@@ -220,11 +220,11 @@ function choisir(p,liste,reg,strict){
   return(fr.length>=3?fr:[...fr,...l.filter(x=>!fr.includes(x))]).slice(0,5);
 }
 
-// Autres fiches du même produit, mieux remplies : même marque et au moins la moitié des mots du nom.
-const motsDe=t=>[...new Set(t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/['’]s\b/g,"s").split(/[^a-z0-9]+/).filter(m=>m.length>2&&!/\d/.test(m)&&!/^(les|des|aux|une|pour|avec|sans|the)$/.test(m)))];
+// Autres fiches du même produit, mieux remplies : même marque (cherchée dans le nom si la fiche ne la donne pas) et au moins la moitié des mots du nom.
+const motsDe=t=>[...new Set(t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/['’-]s\b/g,"s").split(/[^a-z0-9]+/).filter(m=>m.length>2&&!/\d/.test(m)&&!/^(les|des|aux|une|pour|avec|sans|the)$/.test(m)))];
 function memeProduit(p,nom,marque,liste){
   const n=motsDe(nom),m=motsDe(marque),vus=new Set([p.code]);
-  return liste.map(({q,nom:x,marque:y})=>{const w=motsDe(x+" "+y);return{q,r:noter(q),n:n.filter(k=>w.includes(k)).length,m:!m.length||m.some(k=>w.includes(k))}})
+  return liste.map(({q,nom:x,marque:y})=>{const w=motsDe(x+" "+y);return{q,r:noter(q),n:n.filter(k=>w.includes(k)).length,m:m.length?m.some(k=>w.includes(k)):motsDe(y).some(k=>n.includes(k))}})
     .filter(x=>x.r&&!x.r.partielle.length&&!x.r.estime.length&&x.m&&x.n>=Math.max(1,n.length/2)&&!vus.has(x.q.code)&&vus.add(x.q.code)).sort((a,b)=>b.n-a.n).slice(0,3);
 }
 // Valeurs lues sur la fiche, pour les montrer même quand la note est estimée ou impossible.
