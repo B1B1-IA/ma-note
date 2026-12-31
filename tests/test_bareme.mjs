@@ -1,6 +1,6 @@
 import fs from "fs";import assert from "assert";
 const js=fs.readFileSync(new URL("../additifs.js",import.meta.url),"utf8")+fs.readFileSync(new URL("../bareme.js",import.meta.url),"utf8");
-const M=new Function(js+";return{nutriscoreDe,calculerNutriscore,comparer,valeursDe,noter,criteres,controler,codeValide,choisir,interpole,ECHELLES,ADDITIFS,FAMILLES,NIVEAUX,niveauDe,signauxDe,completer,lisible,memeProduit,connues,alleger,borneDe,miroirDe,rayonsCommuns,rayonsUtiles}")();
+const M=new Function(js+";return{departager,valeursComparees,nutriscoreDe,calculerNutriscore,comparer,valeursDe,noter,criteres,controler,codeValide,choisir,interpole,ECHELLES,ADDITIFS,FAMILLES,NIVEAUX,niveauDe,signauxDe,completer,lisible,memeProduit,connues,alleger,borneDe,miroirDe,rayonsCommuns,rayonsUtiles}")();
 const P=(o={},score=18,d={})=>({nutriscore:{"2023":{score,grade:"d",data:{components:{negative:[{id:"sugars",points:10,value:40,unit:"g"},{id:"salt",points:5,value:1,unit:"g"}]},...d}}},nova_group:4,ingredients_text:"x",additives_tags:[],labels_tags:[],...o});
 let r=M.noter(P());assert.equal(r.note,12+25+0+0);
 for(let s=-17;s<=40;s++)for(const a of[[],["en:e250","en:e451"],["en:e621","en:e951","en:e250"]])for(const g of[{},{additifs:2,bio:0},{nutrition:0,transformation:2}])for(const st of[false,true]){r=M.noter(P({additives_tags:a},s),g,st);
@@ -183,3 +183,16 @@ assert.deepEqual(yo([y1,y2]).map(x=>x.q.code),["3"]);r=yo([y1]);assert.equal(r.l
 assert.equal(M.memeProduit({code:"1"},"Danette chocolat","Danone, Danette",[L("2","Danette chocolat","Danette")])[0].m,true);
 assert(!M.controler({nutriments:{},ref:{nom:"x",valeurs:[1,1,1,1,1,1,1,1]}}).points.some(x=>/Ciqual/.test(x.texte)));
 console.log("marques exactes : OK");
+
+// Comparaison de deux produits : pas de gagnant à 5 points d'écart ou moins, ni quand un critère inconnu peut tout changer.
+const dep=(a,b,...x)=>M.departager(a,b,...x),bio={labels_tags:["en:organic"]},simple=(s,o={})=>P({nova_group:1,...o},s);
+for(let s=-5;s<=30;s++)for(let t=-5;t<=30;t++){const a=simple(s),b=simple(t),x=M.noter(a).note-M.noter(b).note,y=dep(a,b);assert.equal(y.ecart,Math.abs(x));assert.equal(y.gagnant,x>5?0:x<-5?1:-1)}
+r=dep(simple(0),simple(0,bio));assert.deepEqual([r.ecart,r.gagnant],[5,-1]);
+assert.deepEqual([dep(P(),{}).gagnant,dep({},P()).ecart],[-1,null]);
+const sansNova=P({nova_group:undefined},0),mauvais=P({},35);assert(M.noter(sansNova).note-M.noter(P({},0)).note>5);
+assert.equal(dep(sansNova,P({},0)).gagnant,-1);r=dep(sansNova,mauvais);assert.equal(r.gagnant,0);assert.equal(r.ecart,M.noter(sansNova).plage[0]-M.noter(mauvais).note);
+assert.equal(dep(P({},0),simple(0)).gagnant,1);assert.equal(dep(P({},0),simple(0),{transformation:0}).gagnant,-1);
+// Une boisson en poudre se compare une fois préparée.
+assert.equal(M.valeursComparees(chic(5)).sugars,1.3);assert.equal(M.valeursComparees({}).salt,null);
+assert.equal(M.valeursComparees({nutriments:nut(1000,1,1,1,1,1,1)}).sugars,1);
+console.log("comparaison de deux produits : OK");
