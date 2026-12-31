@@ -24,7 +24,11 @@ const jauge=(x,max)=>{const f=max?Math.max(0,Math.min(1,x/max)):0;return svg("sv
 const croix=()=>svg("svg",{class:"trait",width:20,height:20,viewBox:"0 0 24 24","aria-hidden":"true"},svg("path",{d:"M6 6l12 12M18 6L6 18"}));
 const nb=x=>x.toLocaleString("fr-FR",{maximumFractionDigits:1});
 const texte=x=>Array.isArray(x)?x.map(v=>String(v).replace(/^xx:/,"")).join(", "):typeof x==="string"?x:x&&typeof x==="object"?texte(x.fr||x.main||Object.values(x)[0]):"";
-const nomDe=p=>texte(p.product_name_fr)||texte(p.product_name)||"Produit sans nom";
+const propre=t=>t.trim().replace(/,(?=\p{L})/gu,", ").replace(/^\p{Ll}/u,c=>c.toUpperCase());
+const nomDe=p=>propre(texte(p.product_name_fr)||texte(p.product_name))||"Produit sans nom";
+// Marques sans répétition entre elles ni avec le nom ; « 400 g e » : le « e » est le signe européen des quantités.
+const marquesDe=p=>{const vues=new Set([simple(nomDe(p))]);return texte(p.brands).split(",").map(m=>m.trim()).filter(m=>m&&!vues.has(simple(m))&&vues.add(simple(m))).join(", ")};
+const sousDe=p=>[marquesDe(p),texte(p.quantity).replace(/\s+[e℮]$/,"")].filter(Boolean).join(", ");
 const photoSure=u=>/^https:\/\/images\.openfoodfacts\.(org|net)\//.test(u||"")?u:"";
 const miroirSur=u=>/^https:\/\/openfoodfacts-images\.s3\.eu-west-3\.amazonaws\.com\/data\/[\d/]+\.400\.jpg$/.test(u||"")?u:"";
 function message(t,info){const m=$("#message");m.hidden=!t;m.textContent=t||"";m.classList.toggle("info",!!info);if(t)scrollTo(0,0)}
@@ -45,6 +49,14 @@ const restauration=(async()=>{
   if(lireMem("reglages",null)===null){const r=await acces("readonly",s=>s.get("reglages"));if(r){lireReglages(r);montrerReglages()}}
   if(lireMem("historique",null)===null){const h=nettoyer(await acces("readonly",s=>s.get("historique")));if(h.length){histo=[...histo,...h.filter(x=>!histo.some(y=>y.code===x.code))].slice(0,200);try{localStorage.setItem("historique",JSON.stringify(histo))}catch{}if(adresse==="#historique")afficherHisto()}}
 })();
+// Retire des produits de l'historique, avec un bouton pour les remettre.
+let minuterie=0;
+function retirer(codes,t){
+  const otes=histo.filter(h=>codes.includes(h.code)),z=$("#annuler"),fermer=()=>{z.hidden=true},maj=()=>{ecrireMem("historique",histo);if(adresse==="#historique")afficherHisto()};
+  histo=histo.filter(h=>!codes.includes(h.code));maj();if(!otes.length)return;
+  z.replaceChildren(el("span",{},t),el("button",{onclick:()=>{fermer();histo=[...histo,...otes.filter(o=>!histo.some(h=>h.code===o.code))].sort((a,b)=>b.date-a.date).slice(0,200);maj()}},"Annuler"));
+  z.hidden=false;clearTimeout(minuterie);minuterie=setTimeout(fermer,10000);
+}
 function noterHisto(h){histo=[h,...histo.filter(x=>x.code!==h.code)].slice(0,200);ecrireMem("historique",histo);navigator.storage?.persist?.().catch(()=>{})}
 
 /* ---- Accès à la base ---- */
@@ -163,10 +175,10 @@ async function ouvrir(code){
   }catch(e){if(n===tour)$("#resultat").replaceChildren(el("div",{class:"fiche"},el("p",{},e.message),el("button",{class:"fort",onclick:()=>ouvrir(code)},"Réessayer")))}
 }
 // Ce qui dépend du barème et des réglages, recalculé à chaque ouverture de l'historique.
-const resume=p=>{const r=noter(p,reg,strict);return{note:r?r.note:null,partiel:!!r?.partielle.length,estime:!!r&&approx(r),confiance:controler(p).niveau}};
+const resume=p=>{const r=noter(p,reg,strict);return{note:r?r.note:null,plage:r&&floue(r)?r.plage:null,partiel:!!r?.partielle.length,estime:!!r&&approx(r),confiance:controler(p).niveau}};
 function enregistrer(etat=courant){
   const{p,temps,pool}=etat,r=resume(p);
-  noterHisto({...r,p:alleger(p),code:p.code,nom:nomDe(p),marque:texte(p.brands),image:photoSure(p.image_front_small_url),miroir:miroirDe(p),date:Date.now(),temps:temps??null,alt:r.note!==null&&r.note<60&&pool?choisir(p,pool,reg,strict).length:null});
+  noterHisto({...r,p:alleger(p),code:p.code,nom:nomDe(p),marque:marquesDe(p),image:photoSure(p.image_front_small_url),miroir:miroirDe(p),date:Date.now(),temps:temps??null,alt:r.note!==null&&r.note<60&&pool?choisir(p,pool,reg,strict).length:null});
 }
 async function chercherAlternatives(etat){
   if(etat.pool||etat.enCours)return;etat.enCours=true;etat.erreur="";
@@ -175,14 +187,16 @@ async function chercherAlternatives(etat){
 }
 function afficher(){
   const{p}=courant,base=noter(p),mien=noter(p,reg,strict),z=$("#resultat"),ctl=controler(p);
-  const identite=el("div",{class:"identite"},image(p.image_front_url||p.image_front_small_url,miroirDe(p),"photo","Photo du produit : "+nomDe(p),courant.photos),el("div",{},el("h2",{class:"nom"},nomDe(p)),el("p",{class:"doux"},[texte(p.brands),texte(p.quantity)].filter(Boolean).join(", ")),el("p",{class:"doux"},"Code "+p.code)));
-  identite.lastChild.append(el("button",{class:"discret faux",onclick:()=>{histo=histo.filter(h=>h.code!==p.code);ecrireMem("historique",histo);annonce="Produit retiré de ton historique. Scanne de nouveau, ou compare les chiffres avec ceux de l'emballage.";naviguer("#scanner")}},"Ce n'est pas mon produit"));
+  const identite=el("div",{class:"identite"},image(p.image_front_url||p.image_front_small_url,miroirDe(p),"photo","Photo du produit : "+nomDe(p),courant.photos),el("div",{},el("h2",{class:"nom"},nomDe(p)),el("p",{class:"doux"},sousDe(p)),el("p",{class:"doux"},"Code "+p.code)));
+  identite.lastChild.append(el("button",{class:"discret faux",onclick:()=>{retirer([p.code],"Produit retiré de l'historique");annonce="Scanne de nouveau, ou compare les chiffres avec ceux de l'emballage.";naviguer("#scanner")}},"Ce n'est pas mon produit"));
   const cmp=comparer(p),rap=courant.rappels,recents=rappelsRecents(courant),versDuel=(c="")=>el("a",{class:"bouton large"+c,href:"#comparer-"+p.code},"Comparer avec un autre produit");
   if(!rap)chercherRappels(courant);
   const alerte=alerteRappel(courant,"Ce code-barres a fait l'objet d'un rappel");
-  const pied=el("div",{class:"fiche"},el("h2",{},`Confiance dans les données : ${ctl.niveau}`),el("ul",{class:"controle"},...ctl.points.map(x=>el("li",{class:x.ok?"ok":"non"},x.texte)),
+  // Tout va bien : les vérifications sont repliées. Un seul problème, et elles restent visibles.
+  const souci=ctl.points.some(x=>!x.ok)||rap==="erreur"||recents.length>0,replier=(...e)=>souci?e:[el("details",{class:"critere",...(ouverts.has("confiance")?{open:""}:{}),ontoggle:e=>e.target.open?ouverts.add("confiance"):ouverts.delete("confiance")},el("summary",{},"Voir les vérifications"),...e)];
+  const pied=el("div",{class:"fiche"},el("h2",{},`Confiance dans les données : ${ctl.niveau}`),...replier(el("ul",{class:"controle"},...ctl.points.map(x=>el("li",{class:x.ok?"ok":"non"},x.texte)),
       !rap?el("li",{},"Rappels de produits : vérification…"):rap==="erreur"?el("li",{class:"non"},"Rappels de produits : vérification impossible pour le moment"):recents.length?el("li",{class:"non"},"Rappel récent publié sur RappelConso"):el("li",{class:"ok"},rap.length?`Dernier rappel connu : ${rap[0].date.toLocaleDateString("fr-FR")}`:"Aucun rappel trouvé pour ce code-barres sur RappelConso")),
-    cmp.length?el("div",{},el("h3",{},"Comparé à la moyenne officielle"),el("p",{class:"doux"},`« ${p.ref.nom} », table Ciqual 2025 de l'Anses, pour 100 g.`),el("table",{class:"ticket trois"},el("thead",{},el("tr",{},el("th",{},"Nutriment"),el("th",{},"Produit"),el("th",{},"Moyenne"))),el("tbody",{},...cmp.map(l=>el("tr",{},el("td",{},l.nom),el("td",{},nb(l.produit)+" g"),el("td",{},nb(l.moyenne)+" g")))))):null,
+    cmp.length?el("div",{},el("h3",{},"Comparé à la moyenne officielle"),el("p",{class:"doux"},`« ${p.ref.nom} », table Ciqual 2025 de l'Anses, pour 100 g.`),el("table",{class:"ticket trois"},el("thead",{},el("tr",{},el("th",{},"Nutriment"),el("th",{},"Produit"),el("th",{},"Moyenne"))),el("tbody",{},...cmp.map(l=>el("tr",{},el("td",{},l.nom),el("td",{},nb(l.produit)+" g"),el("td",{},nb(l.moyenne)+" g")))))):null),
     el("div",{class:"actions"},el("a",{class:"discret",href:`https://fr.openfoodfacts.org/produit/${p.code}`,rel:"noopener"},"Fiche Open Food Facts")));
   if(!base){const nova=+p.nova_group,add=(p.additives_tags||[]).map(codeAdditif).filter(Boolean);
     z.replaceChildren(...[alerte,el("div",{class:"fiche"},identite,el("h2",{},"Pas de note pour ce produit"),el("p",{},nutriscoreDe(p).raison),connues(p).length?el("p",{},`Valeurs connues pour 100 g : ${connues(p).join(", ")}.`):null,nova?el("p",{},`Transformation : groupe Nova ${nova} sur 4.`):null,add.length?el("p",{},`Additifs déclarés : ${[...new Set(add)].map(x=>"E"+x).join(", ")}.`):null,versDuel()),/^Il manque/.test(nutriscoreDe(p).raison)?carteSemblables(courant):null,pied].filter(Boolean));return}
@@ -218,19 +232,19 @@ function afficher(){
   }
   z.replaceChildren(...[alerte,tete,mien.partielle.length>1?carteSemblables(courant):null,alt,faible?versDuel(" clair entre"):null,ticket,pied].filter(Boolean));
 }
-function lien(q,note,sous,garde){const img=q.image_front_small_url||q.image;connus.set(String(q.code),{nom:q.nom||nomDe(q),image:img,miroir:miroirDe(q)});return el("a",{href:cible(q.code)},image(img,miroirDe(q),"vignette","",garde),note!=null?el("span",{class:"mini p-"+(/\d/.test(note)&&!q.partiel?palier(+String(note).replace("≈","")):0)},String(note)):null,el("span",{},q.nom||nomDe(q),el("br"),el("span",{class:"doux"},sous??[texte(q.brands),texte(q.quantity)].filter(Boolean).join(", "))))}
+function lien(q,note,sous,garde){const img=q.image_front_small_url||q.image;connus.set(String(q.code),{nom:q.nom||nomDe(q),image:img,miroir:miroirDe(q)});return el("a",{href:cible(q.code)},image(img,miroirDe(q),"vignette","",garde),note!=null?el("span",{class:"mini"+(q.plage?" large-plage":"")+" p-"+(/\d/.test(note)&&!q.partiel?palier(+String(note).replace("≈","")):0)},String(note)):null,el("span",{},q.nom?propre(q.nom):nomDe(q),el("br"),el("span",{class:"doux"},sous??sousDe(q))))}
 
 /* ---- Comparaison de deux produits ---- */
 // « premier » vient de l'adresse (#comparer-CODE, #scanner-CODE, #rechercher-CODE) : le prochain produit choisi lui sera comparé.
 let premier="",duel=null;
 const cible=code=>premier?`#comparer-${premier}-${code}`:"#produit-"+code;
 const connu=code=>histo.find(h=>h.code===code)||connus.get(code)||{nom:"Code "+code};
-const noteTexte=h=>h.note==null?"–":(h.estime?"≈":"")+h.note;
+const noteTexte=h=>h.note==null?"–":h.plage?h.plage.join("–"):(h.estime?"≈":"")+h.note;
 function afficherChoix(code){
   rafraichirHisto();premier=code;duel=null;
   const h=connu(code),autres=histo.filter(x=>x.code!==code).slice(0,20);
   $("#duel").replaceChildren(el("h1",{},"Avec quel produit ?"),
-    el("div",{class:"fiche"},el("div",{class:"identite"},image(h.image,h.miroir,"vignette",""),el("div",{},el("b",{},h.nom),el("p",{class:"doux"},"Premier produit"+(h.note!=null?`, noté ${noteTexte(h)}/100`:""))))),
+    el("div",{class:"fiche"},el("div",{class:"identite"},image(h.image,h.miroir,"vignette",""),el("div",{},el("b",{},h.nom),el("p",{class:"doux"},"Premier produit"+(h.note!=null?h.plage?`, note entre ${h.plage.join(" et ")}`:`, noté ${noteTexte(h)}/100`:""))))),
     el("button",{class:"fort large",onclick:()=>{naviguer("#scanner-"+code);demarrer()}},"Scanner le deuxième produit"),
     el("a",{class:"bouton clair large",href:"#rechercher-"+code},"Chercher par nom"),
     el("h2",{},"Dans ton historique"),
@@ -263,8 +277,8 @@ function afficherDuel(){
     :flou?"Il manque trop de données sur une des fiches : la vraie note pourrait changer le résultat."
     :ecart?`${pts(ecart)} d'écart${estime?", avec une note estimée (≈)":""} : trop peu pour les départager.`:"Regarde le détail ci-dessous pour choisir.";
   const cote=(p,i)=>{const x=r[i],provisoire=x?.partielle.length;return el("div",{class:`cote p-${x&&!provisoire?palier(x.note):0}${mieux===i?" mieux":""}`},image(p.image_front_small_url||p.image_front_url,miroirDe(p),"photo","Photo du produit : "+nomDe(p),duel[i].photos),
-    el("h2",{},el("a",{href:"#produit-"+p.code},nomDe(p))),el("span",{class:"doux"},[texte(p.brands),texte(p.quantity)].filter(Boolean).join(", ")),
-    el("span",{class:"n"},x?(approx(x)?"≈":"")+x.note:"–"),el("span",{class:"m"},!x?"Pas de note":provisoire?"Provisoire":VERDICTS[palier(x.note)]),el("a",{class:"discret",href:"#comparer-"+ps[1-i].code,"aria-label":"Changer "+nomDe(p)},"Changer"))};
+    el("h2",{},el("a",{href:"#produit-"+p.code},nomDe(p))),el("span",{class:"doux"},sousDe(p)),
+    el("span",{class:"n"+(x&&floue(x)?" fourchette":"")},x?floue(x)?x.plage.join("–"):(approx(x)?"≈":"")+x.note:"–"),el("span",{class:"m"},!x?"Pas de note":provisoire?"Provisoire":VERDICTS[palier(x.note)]),el("a",{class:"discret",href:"#comparer-"+ps[1-i].code,"aria-label":"Changer "+nomDe(p)},"Changer"))};
   const cartes=[...alertes,el("div",{class:"fiche tete p-"+(mieux>=0&&!r[mieux].partielle.length?palier(r[mieux].note):0)},el("h1",{class:"bilan"},titre),el("p",{},sous),el("div",{class:"duo"},...ps.map(cote)))];
   if(!sans.length){
     const blocs=Object.keys(NOMS).map(k=>({k,l:r.map(x=>x.blocs.find(b=>b.cle===k))})).filter(x=>x.l.some(Boolean)).map(x=>({...x,e:x.l.every(Boolean)&&!flou?x.l[0].points-x.l[1].points:0})).sort((x,y)=>Math.abs(y.e)-Math.abs(x.e));
@@ -297,17 +311,19 @@ $(".puces").onclick=e=>{const b=e.target.closest("button");if(b){$("#mots").valu
 /* ---- Historique ---- */
 // Une fiche abîmée garde son ancienne note plutôt que de bloquer la liste.
 function rafraichirHisto(){histo=histo.map(h=>{try{const n=h.p&&resume(h.p);return n&&(n.note!==null||h.note===null)?{...h,...n}:h}catch{return h}})}
-const ligneHisto=h=>lien(h,noteTexte(h),[h.marque,new Date(h.date).toLocaleDateString("fr-FR",{day:"numeric",month:"long"})].filter(Boolean).join(", "));
+const ligneHisto=h=>lien(h,noteTexte(h),h.marque||"");
+function jourDe(t){const d=new Date(t),j=new Date(),m=d.toDateString();if(m===j.toDateString())return"Aujourd'hui";const an=d.getFullYear()!==j.getFullYear();j.setDate(j.getDate()-1);return m===j.toDateString()?"Hier":d.toLocaleDateString("fr-FR",{day:"numeric",month:"long",...(an?{year:"numeric"}:{})})}
 function afficherHisto(){
   rafraichirHisto();
   const z=$("#liste"),iphone=/iPhone|iPad/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1;
   const conseil=iphone&&!navigator.standalone?el("p",{class:"message info"},"Tu utilises l'application dans le navigateur. Pour garder ton historique, touche « Partager », puis « Sur l'écran d'accueil », et ouvre-la toujours depuis son icône. En navigation privée, l'historique s'efface à la fermeture."):"";
   if(!histo.length)return z.replaceChildren(conseil,el("div",{class:"fiche vide"},el("p",{},"Les produits que tu scannes apparaîtront ici."),el("a",{href:"#scanner"},"Scanner un produit")));
   let sur=false;
-  const vider=el("button",{class:"discret",onclick:()=>{if(!sur){sur=true;vider.textContent="Confirmer : tout effacer";return}histo=[];ecrireMem("historique",histo);afficherHisto()}},"Tout effacer");
-  const copier=el("button",{onclick:async()=>{const t=histo.map(h=>[h.code,h.nom,h.note==null?"note impossible":(h.estime?"≈":"")+h.note+"/100",h.temps!=null?nb(h.temps)+" s":"",h.alt!=null?h.alt+" alternatives":"","confiance "+(h.confiance||"?")].filter(Boolean).join(" ; ")).join("\n");
+  const vider=el("button",{class:"discret",onclick:()=>{if(!sur){sur=true;vider.textContent="Confirmer : tout effacer";return}retirer(histo.map(h=>h.code),"Historique effacé")}},"Tout effacer");
+  const copier=el("button",{onclick:async()=>{const t=histo.map(h=>[h.code,h.nom,h.note==null?"note impossible":h.plage?`entre ${h.plage.join(" et ")}/100`:(h.estime?"≈":"")+h.note+"/100",h.temps!=null?nb(h.temps)+" s":"",h.alt!=null?h.alt+" alternatives":"","confiance "+(h.confiance||"?")].filter(Boolean).join(" ; ")).join("\n");
     try{await navigator.clipboard.writeText(t);copier.textContent="Résultats copiés"}catch{copier.textContent="Copie refusée par le navigateur"}setTimeout(()=>copier.textContent="Copier mes résultats",2500)}},"Copier mes résultats");
-  z.replaceChildren(conseil,el("ul",{class:"liste"},...histo.map(h=>el("li",{},ligneHisto(h),el("button",{class:"retirer","aria-label":"Retirer "+h.nom,onclick:()=>{histo=histo.filter(x=>x.code!==h.code);ecrireMem("historique",histo);afficherHisto()}},croix())))),el("div",{class:"actions"},copier,vider));
+  const jours=new Map;for(const h of histo){const j=jourDe(h.date);jours.set(j,[...jours.get(j)||[],h])}
+  z.replaceChildren(conseil,...[...jours].flatMap(([j,l])=>[el("h2",{},j),el("ul",{class:"liste"},...l.map(h=>el("li",{},ligneHisto(h),el("button",{class:"retirer","aria-label":"Retirer "+h.nom,onclick:()=>retirer([h.code],"Produit retiré")},croix()))))]),el("div",{class:"actions"},copier,vider));
 }
 
 /* ---- Caméra ---- */
