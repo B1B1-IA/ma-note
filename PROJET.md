@@ -1,0 +1,117 @@
+# Ma note alimentaire
+
+## But
+
+Je veux une application qui note les produits alimentaires sur 100, avec une note détaillée et des critères réglables, pour moi et mes proches, afin de choisir facilement de meilleurs produits en faisant les courses.
+
+**Réussi si**, sur 20 produits de mes courses :
+
+- au moins 16 reçoivent une note expliquée en moins de 5 secondes ;
+- chaque produit noté sous 60/100 affiche au moins 3 alternatives mieux notées du même rayon.
+
+**Résultat de la version 1 (31/12/2026) : atteint.** 19 produits notés sur 21, en 0,4 s au plus, et au moins 3 alternatives pour les 11 produits sous 60 (après correction pour 5 d'entre eux).
+
+## Pour qui et sur quel appareil
+
+L'auteur et ses proches, sur téléphone (surtout iPhone). Le grand public viendra plus tard.
+
+## Ce que fait la version 1
+
+1. Scanner un code-barres, le taper, ou chercher par nom.
+2. Donner une note sur 100 et expliquer chaque point perdu.
+3. Proposer jusqu'à 5 alternatives mieux notées quand la note est sous 60.
+4. Régler l'importance des critères et activer un mode strict.
+5. Garder l'historique sur le téléphone et signaler les rappels de produits.
+
+## Ce qu'elle ne fait pas
+
+- Ni compte, ni publicité, ni mesure d'audience, ni conseil médical.
+- Elle ne reprend ni les notes ni le classement de Yuka ou de Que Choisir : le barème est propre au projet.
+
+## Barème
+
+Tout est dans `bareme.js`. Les poids et les limites sont des choix de l'auteur : ils ne viennent d'aucune norme.
+
+| Critère | Points | Base |
+|---|---|---|
+| Nutrition | 50 | Nutri-Score 2023, recalculé si besoin |
+| Additifs et édulcorants | 25 | Signaux de l'EFSA, de l'Anses, de l'OMS, du CIRC et de NutriNet-Santé |
+| Ultra-transformation | 20 | Groupe Nova |
+| Bio | 5 | Label officiel |
+
+Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en dessous.
+
+**Notes limitées**
+
+| Limite | Cas | Pourquoi |
+|---|---|---|
+| 49 | Additif à risque élevé | Une agence confirme le risque, ou l'additif est retiré en Europe |
+| 59 | Boisson ou snack de Nutri-Score C, D ou E | Des chips et un jus d'orange étaient classés « Bon » |
+| 59 | Boisson à plus de 5 g de sucres pour 100 ml | Deux jus presque identiques étaient notés 82 et 59 |
+| 59 | Aliment à plus de 22,5 g de sucres pour 100 g | Seuil « élevé en sucres » de l'étiquetage britannique |
+| 59 | Mode strict : tout produit Nova 4 | Choix de l'utilisateur, jamais imposé |
+| 64 | Pur jus bio, non transformé, sans additif | Garde les 5 points du bio au-dessus de 59 |
+| 65 | Aliment à plus de 10 g de graisses saturées pour 100 g | Une crème de coco obtenait 75 |
+
+**Exceptions**
+
+- Le lait nature (6 g de sucres au plus) échappe à la limite des boissons : son sucre est naturel.
+- Les fruits secs et les aliments bruts (Nova 1) échappent à la limite des 22,5 g de sucres.
+- Les huiles, les fruits à coque et leurs purées échappent à la limite des graisses saturées.
+- Un produit Nova 3 de Nutri-Score A ou B perd 5 points au lieu de 10, sauf les snacks.
+- Un produit Nova 4 perd 10 points au lieu de 20 si la lécithine (E322) en est le seul indice.
+
+**Données manquantes**
+
+- Note affichée si 2 valeurs nutritionnelles sur 7 au plus sont absentes. Les manques sont nommés et la note porte « ≈ ».
+- Au-delà, pas de note : les valeurs connues sont affichées et des fiches proches sont proposées.
+- Une boisson en poudre est notée une fois préparée : une portion dans 10 cl d'eau.
+- Pas de note pour les poudres de protéines : le Nutri-Score les exclut.
+
+## Alternatives
+
+- Cherchées dans 5 rayons, du plus précis au plus large, d'abord parmi les Nutri-Score A à C, puis D en dernier recours.
+- Fiches en français d'abord. Les codes australiens et néo-zélandais (93 et 94) passent après : la base les dit parfois vendus en France.
+- Un jus de citron ne remplace jamais un autre jus.
+
+## Choix techniques, en mots simples
+
+| Choix | Raison | Limite connue |
+|---|---|---|
+| Site web simple, sans outil de construction | Gratuit, rien à installer | Pas dans l'App Store |
+| GitHub Pages | Gratuit, publié depuis `main` | Le navigateur garde l'ancienne version environ 10 minutes |
+| Données Open Food Facts | Base ouverte et gratuite | Fiches parfois vides ou fausses |
+| Moyennes Ciqual, rappels RappelConso | Sources officielles françaises | Rapprochement avec Ciqual approximatif |
+| Historique dans le téléphone | Aucune donnée personnelle envoyée | Safari et l'application installée ont chacun le leur |
+| Photos de secours sur le miroir d'Open Food Facts chez Amazon | Le serveur principal tombe souvent en panne | Mis à jour une fois par mois |
+| Lecteur de codes-barres fourni avec l'appli | Safari n'en a pas | Environ une seconde au premier scan |
+
+**Caméra de l'iPhone.** Dans une appli de l'écran d'accueil, l'iPhone retire l'autorisation dès que l'adresse change (bug WebKit 215884). L'appli change donc d'écran sans toucher à l'adresse et met la caméra en pause entre deux scans. Une demande par ouverture reste inévitable.
+
+## Risques et hypothèses
+
+- La note dépend de fiches remplies par des bénévoles : elle aide à choisir, sans être une vérité médicale.
+- Le classement des additifs s'appuie sur des avis qui évoluent.
+- La recherche avancée d'Open Food Facts (`api/v2/search`) est réservée aux utilisateurs connectés : ne pas la contourner.
+
+## Journal
+
+**Étape en cours :** version 1 validée le 31/12/2026.
+
+**Décisions validées**
+
+- 30/12/2026 : vision, périmètre, poids 50 / 25 / 20 / 5, note de base et note personnalisée, mode strict au choix.
+- 31/12/2026 : cinq niveaux d'additifs, limites et exceptions ci-dessus, passage à GitHub Pages, affichage en kcal, icône en tablette de chocolat.
+- 31/12/2026 : version 1 validée, suite du projet dans Claude Code.
+
+**Points ouverts**
+
+- Confirmer sur un vrai iPhone que la caméra ne demande qu'une autorisation par ouverture.
+- Faire essayer l'appli à un proche, sans explication.
+- Affichage d'une vraie alerte de rappel : testé seulement avec de fausses données.
+
+**Idées pour la version 2** : comparer deux produits, allergènes, cosmétiques (barème séparé), App Store, disponibilité par magasin, profils multiples, statistiques.
+
+**Prochaine action :** choisir la première fonction de la version 2.
+
+**À retenir pour la suite :** essayer sur un vrai iPhone dès le premier échantillon, et noter de vrais produits le plus tôt possible.

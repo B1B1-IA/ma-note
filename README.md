@@ -19,6 +19,9 @@ Installer l'application avant de scanner : sur iPhone, l'historique de Safari et
 
 ## Modifier
 
+Lire d'abord `PROJET.md` (décisions et barème), puis lancer `./tests/tout.sh` avant de publier.
+
+
 - `bareme.js` : poids, points et groupes d'additifs.
 - `app.js` : scanner, recherche, historique et affichage.
 - `ciqual.json` : moyennes officielles Anses (Ciqual 2025).

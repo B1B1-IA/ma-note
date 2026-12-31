@@ -141,7 +141,7 @@ const estJus=p=>(p.categories_tags||[]).includes("en:fruit-juices");
 // Pur jus bio, sans additif et non transformé : il garde les 5 points du bio au-dessus de la limite des boissons.
 const purJusBio=p=>estJus(p)&&p.nova_group==1&&lisible(p)&&!!p.ingredients_text&&!p.additives_tags?.length&&(p.labels_tags||[]).includes("en:organic");
 const estSnack=p=>(p.categories_tags||[]).includes("en:snacks");
-// Raison pour laquelle un produit ne peut pas dépasser 59, ou rien. 22,5 g : seuil « élevé en sucres » de l'étiquetage britannique (Food Standards Agency). 5 g pour les boissons : choix validé par Aubin, pour traiter tous les jus de la même façon.
+// Raison pour laquelle un produit ne peut pas dépasser 59, ou rien. 22,5 g : seuil « élevé en sucres » de l'étiquetage britannique (Food Standards Agency). 5 g pour les boissons : choix validé par l'auteur, pour traiter tous les jus de la même façon.
 function borneDe(p,ns=nutriscoreDe(p)){
   if(ns.raison)return"";
   const t=p.categories_tags||[],s=(ns.valeurs||valeursDe(p)).sugars,g=(ns.grade||"").toUpperCase(),boisson=ns.data.is_beverage==1;
