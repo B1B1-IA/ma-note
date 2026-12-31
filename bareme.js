@@ -118,6 +118,9 @@ function comparer(p){
   return[["Sucres","sugars",15],["Graisses saturées","saturated_fat",6],["Sel","salt",1]].map(([nom,k,seuil])=>{const m=p.ref.valeurs[VALEURS[k][2]];return{nom,produit:v[k],moyenne:m,ecart:v[k]!==null&&m!==null&&Math.abs(v[k]-m)>Math.max(seuil,.8*m)}}).filter(l=>l.produit!==null&&l.moyenne!==null);
 }
 
+const estJus=p=>(p.categories_tags||[]).includes("en:fruit-juices");
+// Pur jus bio, sans additif et non transformé : il garde les 5 points du bio au-dessus de la limite des boissons.
+const purJusBio=p=>estJus(p)&&p.nova_group==1&&lisible(p)&&!!p.ingredients_text&&!p.additives_tags?.length&&(p.labels_tags||[]).includes("en:organic");
 const estSnack=p=>(p.categories_tags||[]).includes("en:snacks");
 // Raison pour laquelle un produit ne peut pas dépasser 59, ou rien. 22,5 g : seuil « élevé en sucres » de l'étiquetage britannique (Food Standards Agency). 5 g pour les boissons : choix validé par Aubin, pour traiter tous les jus de la même façon.
 function borneDe(p,ns=nutriscoreDe(p)){
@@ -180,8 +183,8 @@ function noter(p,reg={},strict=false){
   // Un additif à risque élevé limite toute la note, sauf si le critère additifs est ignoré.
   const eleve=c.additifs?.lignes.some(l=>l.niveau==="eleve")&&mult("additifs")>0,ns=nutriscoreDe(p);
   const borne=borneDe(p,ns);
-  const max=eleve?PLAFOND_ELEVE:borne||strict&&+p.nova_group===4?59:100;
-  const limite=eleve?"Additif à risque élevé":borne||"Mode strict";
+  const max=eleve?PLAFOND_ELEVE:borne?59+(purJusBio(p)?POIDS.bio:0):strict&&+p.nova_group===4?59:100;
+  const limite=eleve?"Additif à risque élevé":borne?(purJusBio(p)?"Pur jus bio, "+borne[0].toLowerCase()+borne.slice(1):borne):"Mode strict";
   let brut=blocs.reduce((t,b)=>t+b.points,0),plafond=0;
   if(brut>max){plafond=brut-max;brut=max}
   // Fourchette : critères inconnus à zéro point, puis au maximum.
@@ -214,7 +217,9 @@ function controler(p,maintenant=Date.now()){
 function codeValide(c){if(!/^(\d{8}|\d{12}|\d{13})$/.test(c))return false;const d=[...c].map(Number),k=d.pop();return(10-d.reverse().reduce((s,x,i)=>s+x*(i%2?1:3),0)%10)%10===k}
 function choisir(p,liste,reg,strict){
   const moi=noter(p,reg,strict).note,vus=new Set([p.code]),noms=new Set();
-  const l=liste.map(q=>({q,r:noter(q,reg,strict)})).filter(({q,r})=>r&&!r.estime.length&&r.note>moi&&!r.partielle.length&&controler(q).niveau!=="faible"&&absents(q).length<=2&&q.product_name&&!vus.has(q.code)&&vus.add(q.code))
+  // Un jus de citron est bien noté, mais il ne remplace pas une boisson.
+  const citron=x=>(x.categories_tags||[]).some(t=>/^en:(lemon|lime)-juices?$/.test(t));
+  const l=liste.filter(q=>citron(p)||!citron(q)).map(q=>({q,r:noter(q,reg,strict)})).filter(({q,r})=>r&&!r.estime.length&&r.note>moi&&!r.partielle.length&&controler(q).niveau!=="faible"&&absents(q).length<=2&&q.product_name&&!vus.has(q.code)&&vus.add(q.code))
    .sort((a,b)=>b.r.note-a.r.note).filter(({q})=>{const k=(q.product_name+"|"+(q.brands||"")).toLowerCase();return!noms.has(k)&&noms.add(k)});
   // Fiches en français d'abord : la base dit « vendu en France » de produits introuvables ici.
   const fr=l.filter(({q})=>q.lang==="fr");

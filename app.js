@@ -69,7 +69,7 @@ async function chercher(mots){
 }
 const CHAMPS_LISTE="code,product_name,product_name_fr,brands,quantity,nutriscore_grade,nutriscore_score,nutriscore_data,nutriments,ingredients_n,unknown_ingredients_n,nova_group,additives,additives_tags,labels,labels_tags,categories,categories_tags,ingredients_text,last_modified_t,image_front_small_url,lang,selected_images";
 async function alternatives(p){
-  let pool=[];const grades=/^(Boisson|Snack)/.test(borneDe(p))?"a OR b":"a OR b OR c";
+  let pool=[];const grades=/^(Boisson|Snack)/.test(borneDe(p))&&!estJus(p)?"a OR b":"a OR b OR c";
   // shortcut: 3 rayons au plus par produit, base dédiée à prévoir pour le grand public.
   for(const c of(p.categories_tags||[]).slice(-3).reverse()){
     let l;
