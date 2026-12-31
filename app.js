@@ -1,4 +1,4 @@
-const API="https://world.openfoodfacts.org/",CHAMPS="code,product_name,product_name_fr,brands,quantity,image_front_url,image_front_small_url,nutriscore,nutriments,nutriments_estimated,ingredients_n,unknown_ingredients_n,nova_group,additives_tags,ingredients_text,labels_tags,categories_tags,last_modified_t";
+const API="https://world.openfoodfacts.org/",CHAMPS="code,product_name,product_name_fr,brands,quantity,image_front_url,image_front_small_url,images,nutriscore,nutriments,nutriments_estimated,ingredients_n,unknown_ingredients_n,nova_group,additives_tags,ingredients_text,labels_tags,categories_tags,last_modified_t";
 const $=s=>document.querySelector(s);
 function el(t,a={},...e){const n=document.createElement(t);for(const[k,v]of Object.entries(a))k==="class"?n.className=v:k.startsWith("on")?n.addEventListener(k.slice(2),v):n.setAttribute(k,v);n.append(...e.filter(x=>x!=null));return n}
 // Paliers d'affichage. 60 est le seuil validé ; 80 et 40 ne servent qu'à la couleur et au mot.
@@ -20,6 +20,7 @@ const nb=x=>x.toLocaleString("fr-FR",{maximumFractionDigits:1});
 const texte=x=>Array.isArray(x)?x.map(v=>String(v).replace(/^xx:/,"")).join(", "):typeof x==="string"?x:x&&typeof x==="object"?texte(x.fr||x.main||Object.values(x)[0]):"";
 const nomDe=p=>texte(p.product_name_fr)||texte(p.product_name)||"Produit sans nom";
 const photoSure=u=>/^https:\/\/images\.openfoodfacts\.(org|net)\//.test(u||"")?u:"";
+const miroirSur=u=>/^https:\/\/openfoodfacts-images\.s3\.eu-west-3\.amazonaws\.com\/data\/[\d/]+\.400\.jpg$/.test(u||"")?u:"";
 function message(t,info){const m=$("#message");m.hidden=!t;m.textContent=t||"";m.classList.toggle("info",!!info);if(t)scrollTo(0,0)}
 
 /* ---- Mémoire du téléphone ---- */
@@ -112,17 +113,20 @@ const vus=new Map(),ouverts=new Set();let courant=null,detail="mien",tour=0,depa
 // Ce qu'on sait déjà d'un produit vu dans une liste : on l'affiche sans attendre la fiche.
 const connus=new Map();
 // Avec « garde », la même photo est réutilisée quand la fiche se met à jour, pour éviter qu'elle clignote.
-const image=(url,cls,alt,garde)=>{
+// Le serveur principal tombe souvent : au bout de 2,5 s ou d'une erreur, on passe au miroir, et on commence par lui ensuite.
+let panne=false;
+const image=(url,miroir,cls,alt,garde)=>{
   const u=photoSure(url),cle=cls+u,vide=t=>el("div",{class:cls},cls==="photo"?t:"");
   if(!u)return vide("Pas de photo dans la base");if(garde?.has(cle))return garde.get(cle);
-  const i=el("img",{class:cls+" attente",alt,decoding:"async"});
-  i.onload=()=>i.classList.remove("attente");i.onerror=()=>{const v=vide("Photo indisponible pour le moment");garde?.set(cle,v);i.replaceWith(v)};
-  i.src=u;garde?.set(cle,i);return i};
+  const i=el("img",{class:cls+" attente",alt,decoding:"async"}),suite=[u,miroirSur(miroir)].filter(Boolean);let delai;if(panne)suite.reverse();
+  const essayer=()=>{clearTimeout(delai);const s=suite.shift();if(!s){const v=vide("Photo indisponible pour le moment");garde?.set(cle,v);i.replaceWith(v);return}
+    const rate=()=>{if(s===u)panne=true;essayer()};i.onerror=rate;i.src=s;if(s===u&&suite.length)delai=setTimeout(rate,2500)};
+  i.onload=()=>{clearTimeout(delai);i.classList.remove("attente")};essayer();garde?.set(cle,i);return i};
 async function ouvrir(code){
   const n=++tour,t0=depart||performance.now();depart=0;detail="mien";message("");
   if(vus.has(code)){courant=vus.get(code);courant.t0=performance.now();afficher();enregistrer();return}
   courant=null;const k=connus.get(code);
-  $("#resultat").replaceChildren(k?el("div",{class:"fiche"},el("div",{class:"identite"},image(k.image,"photo",""),el("div",{},el("h2",{class:"nom"},k.nom))),cadran()):el("p",{},"Recherche du produit…"));
+  $("#resultat").replaceChildren(k?el("div",{class:"fiche"},el("div",{class:"identite"},image(k.image,k.miroir,"photo",""),el("div",{},el("h2",{class:"nom"},k.nom))),cadran()):el("p",{},"Recherche du produit…"));
   try{
     const r=await lire(`${API}api/v2/product/${code}.json?fields=${CHAMPS}`);if(n!==tour)return;
     const p=r?.product;
@@ -134,7 +138,7 @@ async function ouvrir(code){
 const resume=p=>{const r=noter(p,reg,strict);return{note:r?r.note:null,partiel:!!r?.partielle.length,estime:!!r&&approx(r),confiance:controler(p).niveau}};
 function enregistrer(){
   const{p,temps,pool}=courant,r=resume(p);
-  noterHisto({...r,p:alleger(p),code:p.code,nom:nomDe(p),marque:texte(p.brands),image:photoSure(p.image_front_small_url),date:Date.now(),temps:temps??null,alt:r.note!==null&&r.note<60&&pool?choisir(p,pool,reg,strict).length:null});
+  noterHisto({...r,p:alleger(p),code:p.code,nom:nomDe(p),marque:texte(p.brands),image:photoSure(p.image_front_small_url),miroir:miroirDe(p),date:Date.now(),temps:temps??null,alt:r.note!==null&&r.note<60&&pool?choisir(p,pool,reg,strict).length:null});
 }
 async function chercherAlternatives(etat){
   if(etat.pool||etat.enCours)return;etat.enCours=true;etat.erreur="";
@@ -143,7 +147,7 @@ async function chercherAlternatives(etat){
 }
 function afficher(){
   const{p}=courant,base=noter(p),mien=noter(p,reg,strict),z=$("#resultat"),ctl=controler(p);
-  const identite=el("div",{class:"identite"},image(p.image_front_url||p.image_front_small_url,"photo","Photo du produit : "+nomDe(p),courant.photos),el("div",{},el("h2",{class:"nom"},nomDe(p)),el("p",{class:"doux"},[texte(p.brands),texte(p.quantity)].filter(Boolean).join(", ")),el("p",{class:"doux"},"Code "+p.code)));
+  const identite=el("div",{class:"identite"},image(p.image_front_url||p.image_front_small_url,miroirDe(p),"photo","Photo du produit : "+nomDe(p),courant.photos),el("div",{},el("h2",{class:"nom"},nomDe(p)),el("p",{class:"doux"},[texte(p.brands),texte(p.quantity)].filter(Boolean).join(", ")),el("p",{class:"doux"},"Code "+p.code)));
   identite.lastChild.append(el("button",{class:"discret faux",onclick:()=>{histo=histo.filter(h=>h.code!==p.code);ecrireMem("historique",histo);annonce="Produit retiré de ton historique. Scanne de nouveau, ou compare les chiffres avec ceux de l'emballage.";location.hash="scanner"}},"Ce n'est pas mon produit"));
   const cmp=comparer(p),rap=courant.rappels,an=Date.now()-365*864e5,recents=Array.isArray(rap)?rap.filter(x=>x.date>an):[];
   if(!rap)chercherRappels(courant);
@@ -180,7 +184,7 @@ function afficher(){
   }
   z.replaceChildren(...[alerte,tete,mien.partielle.length>1?carteSemblables(courant):null,alt,ticket,pied].filter(Boolean));
 }
-function lien(q,note,sous,garde){const img=q.image_front_small_url||q.image;connus.set(String(q.code),{nom:q.nom||nomDe(q),image:img});return el("a",{href:"#produit-"+q.code},image(img,"vignette","",garde),note!=null?el("span",{class:"mini p-"+(/\d/.test(note)&&!q.partiel?palier(+String(note).replace("≈","")):0)},String(note)):null,el("span",{},q.nom||nomDe(q),el("br"),el("span",{class:"doux"},sous??[texte(q.brands),texte(q.quantity)].filter(Boolean).join(", "))))}
+function lien(q,note,sous,garde){const img=q.image_front_small_url||q.image;connus.set(String(q.code),{nom:q.nom||nomDe(q),image:img,miroir:miroirDe(q)});return el("a",{href:"#produit-"+q.code},image(img,miroirDe(q),"vignette","",garde),note!=null?el("span",{class:"mini p-"+(/\d/.test(note)&&!q.partiel?palier(+String(note).replace("≈","")):0)},String(note)):null,el("span",{},q.nom||nomDe(q),el("br"),el("span",{class:"doux"},sous??[texte(q.brands),texte(q.quantity)].filter(Boolean).join(", "))))}
 
 /* ---- Recherche par nom ---- */
 let essai=0;

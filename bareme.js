@@ -3,7 +3,7 @@ const POIDS={nutrition:50,additifs:25,transformation:20,bio:5};
 const NOMS={nutrition:"Nutrition",additifs:"Additifs et édulcorants",transformation:"Ultra-transformation",bio:"Bio"};
 // Points donnés aux seuils officiels des lettres du Nutri-Score 2023, interpolés entre deux seuils.
 const ECHELLES={aliment:[[-17,50],[0,43],[2,37],[10,25],[18,12],[40,0]],boisson:[[-10,43],[2,37],[6,25],[9,12],[20,0]],gras:[[-17,50],[-6,43],[2,37],[10,25],[18,12],[40,0]]};
-const COMPOSANTS={energy:"Énergie",energy_from_saturated_fat:"Énergie des graisses saturées",sugars:"Sucres",saturated_fat:"Acides gras saturés",saturated_fat_ratio:"Part de graisses saturées",salt:"Sel",non_nutritive_sweeteners:"Édulcorants (boisson)"};
+const COMPOSANTS={energy:"Calories",energy_from_saturated_fat:"Calories des graisses saturées",sugars:"Sucres",saturated_fat:"Acides gras saturés",saturated_fat_ratio:"Part de graisses saturées",salt:"Sel",non_nutritive_sweeteners:"Édulcorants (boisson)"};
 const suite=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
 // Classement des additifs : la base additifs.js donne les signaux, cette règle en déduit le niveau. Les points sont un choix de l'auteur.
 const NIVEAUX={
@@ -41,6 +41,9 @@ const codeAdditif=t=>{const m=/^en:e(\d{3,4})/.exec(t);return m?+m[1]:null};
 const SEUILS={energy:[335,670,1005,1340,1675,2010,2345,2680,3015,3350],energy_b:[30,90,150,210,240,270,300,330,360,390],sugars:[3.4,6.8,10,14,17,20,24,27,31,34,37,41,44,48,51],sugars_b:[.5,2,3.5,5,6,7,8,9,10,11],saturated_fat:[1,2,3,4,5,6,7,8,9,10],salt:Array.from({length:20},(_,i)=>(i+1)/5),
  energy_from_saturated_fat:[120,240,360,480,600,720,840,960,1080,1200],saturated_fat_ratio:[10,16,22,28,34,40,46,52,58,64],fruits:[40,60,80,80,80],fruits_b:[40,40,60,60,80,80],fiber:[3,4.1,5.2,6.3,7.4],proteins:[2.4,4.8,7.2,9.6,12,14,17],proteins_b:[1.2,1.5,1.8,2.1,2.4,2.7,3]};
 const UNITES={energy:"kJ",energy_from_saturated_fat:"kJ",saturated_fat_ratio:"%"};
+// Le calcul officiel se fait en kilojoules ; l'affichage se fait en kilocalories, comme on les lit sur les emballages.
+const enClair=(x,u)=>u==="kJ"?`${Math.round(x/4.184).toLocaleString("fr-FR")} kcal`:`${x.toLocaleString("fr-FR",{maximumFractionDigits:1})} ${u}`;
+const kcalDe=p=>{const k=p.nutriments?.["energy-kcal_100g"];return typeof k==="number"&&isFinite(k)?k*4.184:null};
 function calculerNutriscore(v,d){
   const b=d.is_beverage==1,gras=d.is_fat_oil_nuts_seeds==1;
   const pts=(k,x)=>(b&&SEUILS[k+"_b"]||SEUILS[k]).filter(s=>k==="saturated_fat_ratio"?x>=s:x>s).length;
@@ -54,7 +57,7 @@ function calculerNutriscore(v,d){
   const lim=b?[-99,2,6,9]:gras?[-6,2,10,18]:[0,2,10,18];
   return{score,grade:d.is_water==1?"a":"abcde"[lim.filter(s=>score>s).length],data:{...d,components:{negative}}};
 }
-const VALEURS={energy:["l'énergie","energy-kj",0],sugars:["les sucres","sugars",4],saturated_fat:["les graisses saturées","saturated-fat",2],salt:["le sel","salt",7],proteins:["les protéines","proteins",6],fat:["les matières grasses","fat",1]};
+const VALEURS={energy:["les calories","energy-kj",0],sugars:["les sucres","sugars",4],saturated_fat:["les graisses saturées","saturated-fat",2],salt:["le sel","salt",7],proteins:["les protéines","proteins",6],fat:["les matières grasses","fat",1]};
 function valeursDe(p){
   const n=p.nutriments||{},d=p.nutriscore?.["2023"]?.data||{},v={},num=x=>typeof x==="number"&&isFinite(x)?x:null;
   for(const k in VALEURS)v[k]=num(n[VALEURS[k][1]+"_100g"])??num(d[k]);
@@ -108,7 +111,7 @@ function nutriscoreDe(p){
   // Les matières grasses ne servent au calcul que pour les huiles et les fruits à coque.
   for(const k in VALEURS)if(v[k]===null&&(k!=="fat"||d.is_fat_oil_nuts_seeds==1)){
     const nom=VALEURS[k][0],t=chercherValeur(p,k,v);
-    if(t){v[k]=t[0];estime.push(`${nom} : ${t[0].toLocaleString("fr-FR",{maximumFractionDigits:k==="energy"?0:1})} ${UNITES[k]||"g"} pour 100 g, ${t[1]}`)}
+    if(t){v[k]=t[0];estime.push(`${nom} : ${enClair(t[0],UNITES[k]||"g")} pour 100 g, ${t[1]}`)}
     else estime.push(`${nom} : introuvable, donc non compté. La vraie note peut être plus ${k==="proteins"?"haute":"basse"}`);
   }
   return{...calculerNutriscore(v,d),estime,calcule:true};
@@ -140,7 +143,7 @@ function criteres(p){
   const boisson=d.is_beverage==1,type=boisson?"boisson":d.is_fat_oil_nuts_seeds==1?"gras":"aliment";
   const pts=d.is_water==1?50:Math.round(interpole(ECHELLES[type],ns.score)),perdu=50-pts;
   const neg=(d.components?.negative||[]).filter(x=>x.points>0),part=repartir(perdu,neg.map(x=>x.points));
-  let lignes=neg.map((x,i)=>({nom:COMPOSANTS[x.id]||x.id,perte:part[i],raison:x.value!=null&&x.unit?`${(+x.value).toLocaleString("fr-FR",{maximumFractionDigits:1})} ${x.unit} pour 100 ${boisson?"ml":"g"}`:""})).filter(l=>l.perte);
+  let lignes=neg.map((x,i)=>({nom:COMPOSANTS[x.id]||x.id,perte:part[i],raison:x.value!=null&&x.unit?`${enClair(x.id==="energy"?kcalDe(p)??+x.value:+x.value,x.unit)} pour 100 ${boisson?"ml":"g"}`:""})).filter(l=>l.perte);
   if(perdu&&!lignes.length)lignes=[{nom:"Profil nutritionnel",perte:perdu,raison:"Détail absent de la base"}];
   c.nutrition={points:pts,lignes,note:`Nutri-Score ${(ns.grade||"?").toUpperCase()}`};
   if(p.ingredients_text||p.additives_tags?.length){
@@ -199,7 +202,7 @@ function controler(p,maintenant=Date.now()){
   if(["energy-kj","fat","carbohydrates","proteins"].every(k=>v(k)!==null)){
     const pol=v("polyols")||0,calc=37*v("fat")+17*(v("carbohydrates")-pol)+10*pol+17*v("proteins")+8*(v("fiber")||0)+29*.789*(v("alcohol")||0),dec=v("energy-kj");
     const ok=Math.abs(calc-dec)<=Math.max(80,.15*Math.max(calc,dec));
-    r.push({ok,grave:!ok,texte:ok?"Énergie déclarée cohérente avec les nutriments":`Énergie incohérente : ${Math.round(dec)} kJ déclarés, ${Math.round(calc)} kJ recalculés`});
+    r.push({ok,grave:!ok,texte:ok?"Calories déclarées cohérentes avec les nutriments":`Calories incohérentes : ${enClair(dec,"kJ")} déclarées, ${enClair(calc,"kJ")} recalculées`});
   }
   const imp=[["sugars","carbohydrates"],["saturated-fat","fat"]].some(([a,b])=>v(a)!==null&&v(b)!==null&&v(a)>v(b)+.1)||(v("fat")||0)+(v("carbohydrates")||0)+(v("proteins")||0)+(v("salt")||0)>105;
   r.push({ok:!imp,grave:imp,texte:imp?"Valeurs impossibles dans le tableau nutritionnel":"Aucune valeur impossible"});
@@ -236,11 +239,18 @@ function memeProduit(p,nom,marque,liste){
     .filter(x=>x.r&&!x.r.partielle.length&&!x.r.estime.length&&x.m&&x.n>=Math.max(1,n.length/2)&&!vus.has(x.q.code)&&vus.add(x.q.code)).sort((a,b)=>b.n-a.n).slice(0,3);
 }
 // Valeurs lues sur la fiche, pour les montrer même quand la note est estimée ou impossible.
-const connues=p=>{const v=valeursDe(p),g=p.nutriments?.carbohydrates_100g,f=(x,u)=>`${x.toLocaleString("fr-FR",{maximumFractionDigits:u==="kJ"?0:1})} ${u}`;
-  return[...Object.keys(VALEURS).filter(k=>v[k]!==null).map(k=>`${VALEURS[k][0].replace(/^(l'|les |le )/,"")} ${f(v[k],UNITES[k]||"g")}`),...(typeof g==="number"?["glucides "+f(g,"g")]:[])]};
+const connues=p=>{const v=valeursDe(p),g=p.nutriments?.carbohydrates_100g;
+  return[...Object.keys(VALEURS).filter(k=>v[k]!==null).map(k=>`${VALEURS[k][0].replace(/^(l'|les |le )/,"")} ${enClair(k==="energy"?kcalDe(p)??v[k]:v[k],UNITES[k]||"g")}`),...(typeof g==="number"?["glucides "+enClair(g,"g")]:[])]};
 // Copie réduite d'une fiche, gardée dans l'historique pour recalculer la note sans réseau.
 function alleger(p){
   const cles=Object.values(VALEURS).map(v=>v[1]+"_100g"),garde=(o,f)=>Object.fromEntries(Object.entries(o||{}).filter(([k])=>f(k))),ns=p.nutriscore?.["2023"];
   return{...garde(p,k=>["code","nova_group","additives_tags","labels_tags","categories_tags","ingredients_text","ingredients_n","unknown_ingredients_n","quantity","last_modified_t","ref"].includes(k)),
     nutriments:garde(p.nutriments,k=>/_100g$/.test(k)&&!/_prepared/.test(k)),nutriments_estimated:garde(p.nutriments_estimated,k=>cles.includes(k)),nutriscore:ns?{"2023":ns}:undefined};
+}
+// Même photo sur le miroir officiel d'Open Food Facts chez Amazon : dossier du produit + numéro de la photo choisie, retrouvé par sa révision.
+function miroirDe(p){
+  if(p.miroir)return p.miroir;
+  const m=/\/images\/products\/([\d/]+)\/front_\w+\.(\d+)\.\d+\.jpg$/.exec(p.image_front_small_url||p.image_front_url||"");if(!m)return"";
+  const s=p.selected_images?.front,l=Array.isArray(s)?s:Object.entries(p.images||{}).filter(([k])=>/^front_/.test(k)).map(x=>x[1]),i=(l.find(x=>String(x?.rev)===m[2])||l[0])?.imgid;
+  return/^\d+$/.test(i)?`https://openfoodfacts-images.s3.eu-west-3.amazonaws.com/data/${m[1]}/${i}.400.jpg`:"";
 }
