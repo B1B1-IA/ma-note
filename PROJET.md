@@ -110,7 +110,7 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 
 ## Journal
 
-**Étape en cours :** version 2, comparaison de deux produits en ligne depuis le 31/12/2026.
+**Étape en cours :** version 2, comparaison de deux produits et fiche produit plus claire en ligne depuis le 31/12/2026.
 
 **Décisions validées**
 
@@ -122,7 +122,7 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 - 31/12/2026 : logique de la comparaison validée, avec la règle des notes provisoires.
 - 31/12/2026 : le deuxième produit comparé entre dans l'historique. Les comparaisons elles-mêmes ne sont pas gardées.
 - 31/12/2026 : comparaison mise en ligne. L'auteur confirme qu'elle fonctionne dans l'appli sur son iPhone.
-- 31/12/2026 : fiche produit plus claire, maquette validée : fourchette sans aiguille pour une note provisoire, alternatives avant « Comparer », double note seulement si elle diffère. Codée sur la branche `fiche-plus-claire`, pas encore en ligne.
+- 31/12/2026 : fiche produit plus claire, maquette validée : fourchette sans aiguille pour une note provisoire, alternatives avant « Comparer », double note seulement si elle diffère. Mise en ligne et vérifiée sur le site avec quatre vrais produits, pas encore sur un vrai iPhone.
 
 **Points ouverts**
 
@@ -134,6 +134,6 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 
 **Idées pour la version 2** : allergènes, cosmétiques (barème séparé), App Store, disponibilité par magasin, profils multiples, statistiques.
 
-**Prochaine action :** valider la fiche produit et la mettre en ligne, puis faire essayer l'appli à un proche, puis choisir la fonction suivante.
+**Prochaine action :** essayer la nouvelle fiche sur l'iPhone, puis faire essayer l'appli à un proche, puis choisir la fonction suivante.
 
 **À retenir pour la suite :** essayer sur un vrai iPhone dès le premier échantillon, et noter de vrais produits le plus tôt possible.
