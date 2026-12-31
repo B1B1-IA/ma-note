@@ -1,5 +1,8 @@
 const API="https://world.openfoodfacts.org/",CHAMPS="code,product_name,product_name_fr,brands,quantity,image_front_url,image_front_small_url,images,nutriscore,nutriments,nutriments_estimated,ingredients_n,unknown_ingredients_n,nova_group,additives_tags,ingredients_text,labels_tags,categories_tags,last_modified_t";
 const $=s=>document.querySelector(s);
+// L'iPhone retire l'autorisation de la caméra dès que l'adresse change dans une appli de l'écran d'accueil (WebKit 215884) : là, on change d'écran sans toucher à l'adresse.
+const appIPhone=navigator.standalone===true,pile=[];let adresse=location.hash;
+function naviguer(h){if(!appIPhone){location.hash=h;return}if(h!==adresse)pile.push(adresse);adresse=h;aller()}
 function el(t,a={},...e){const n=document.createElement(t);for(const[k,v]of Object.entries(a))k==="class"?n.className=v:k.startsWith("on")?n.addEventListener(k.slice(2),v):n.setAttribute(k,v);n.append(...e.filter(x=>x!=null));return n}
 // Paliers d'affichage. 60 est le seuil validé ; 80 et 40 ne servent qu'à la couleur et au mot.
 const palier=n=>n>=80?4:n>=60?3:n>=40?2:1,VERDICTS=["","À limiter","Moyen","Bon","Très bon"];
@@ -37,7 +40,7 @@ let histo=nettoyer(lireMem("historique",[]));
 // Si la mémoire simple a été vidée, on reprend la copie de la base locale.
 const restauration=(async()=>{
   if(lireMem("reglages",null)===null){const r=await acces("readonly",s=>s.get("reglages"));if(r){lireReglages(r);montrerReglages()}}
-  if(lireMem("historique",null)===null){const h=nettoyer(await acces("readonly",s=>s.get("historique")));if(h.length){histo=[...histo,...h.filter(x=>!histo.some(y=>y.code===x.code))].slice(0,200);try{localStorage.setItem("historique",JSON.stringify(histo))}catch{}if(location.hash==="#historique")afficherHisto()}}
+  if(lireMem("historique",null)===null){const h=nettoyer(await acces("readonly",s=>s.get("historique")));if(h.length){histo=[...histo,...h.filter(x=>!histo.some(y=>y.code===x.code))].slice(0,200);try{localStorage.setItem("historique",JSON.stringify(histo))}catch{}if(adresse==="#historique")afficherHisto()}}
 })();
 function noterHisto(h){histo=[h,...histo.filter(x=>x.code!==h.code)].slice(0,200);ecrireMem("historique",histo);navigator.storage?.persist?.().catch(()=>{})}
 
@@ -102,7 +105,7 @@ async function chercherSemblables(etat){
   try{const l=mots.length?await moteurRecherche(`(${mots.join(" OR ")}) countries:"en:france" nutriscore_grade:(a OR b OR c OR d OR e)`,`page_size=40&fields=${CHAMPS_LISTE}`):[];
     etat.semblables=memeProduit(p,nom,marque,l.map(q=>convertir(q,{})).filter(q=>codeValide(q.code)).map(q=>({q,nom:nomDe(q),marque:texte(q.brands)})))}
   catch{etat.semblables=[]}
-  if(etat.semblables.length&&courant===etat&&location.hash==="#produit-"+p.code)afficher();
+  if(etat.semblables.length&&courant===etat&&adresse==="#produit-"+p.code)afficher();
 }
 const carteSemblables=etat=>{chercherSemblables(etat);return etat.semblables?.length?el("div",{class:"fiche"},...(etat.semblables[0].m?[el("h2",{},"Le même, mieux renseigné ?"),el("p",{class:"doux"},"Cette fiche est trop incomplète. Compare le nom et la photo avant de te fier à l'une de celles-ci.")]:[el("h2",{},"Produits proches, d'autres marques"),el("p",{class:"doux"},"Cette fiche est trop incomplète, et je n'ai pas trouvé mieux pour cette marque. Ces notes donnent seulement une idée.")]),el("ul",{class:"liste"},...etat.semblables.map(({q,r})=>el("li",{},lien(q,r.note,undefined,etat.photos))))):null};
 
@@ -119,7 +122,7 @@ async function chercherRappels(etat){
   const url=w=>`https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/rappelconso-v2-gtin-trie/records?limit=10&where=${encodeURIComponent(w)}`,code=etat.p.code.replace(/^0+/,"");
   try{const r=await lire(url(`gtin=${code}`)).catch(()=>lire(url(`gtin="${etat.p.code}"`)));if(!Array.isArray(r?.results))throw 0;etat.rappels=r.results.map(x=>({date:new Date(x.date_publication),motif:texte(x.motif_rappel),lien:/^https:\/\/rappel\.conso\.gouv\.fr\//.test(x.lien_vers_la_fiche_rappel||"")?x.lien_vers_la_fiche_rappel:"https://rappel.conso.gouv.fr"})).sort((a,b)=>b.date-a.date)}
   catch{etat.rappels="erreur"}
-  if(courant===etat&&location.hash==="#produit-"+etat.p.code)afficher();
+  if(courant===etat&&adresse==="#produit-"+etat.p.code)afficher();
 }
 
 /* ---- Fiche produit ---- */
@@ -157,12 +160,12 @@ function enregistrer(){
 async function chercherAlternatives(etat){
   if(etat.pool||etat.enCours)return;etat.enCours=true;etat.erreur="";
   try{etat.pool=await alternatives(etat.p)}catch(e){etat.erreur=e.message}
-  etat.enCours=false;if(courant===etat&&location.hash==="#produit-"+etat.p.code){afficher();if(histo.some(h=>h.code===etat.p.code))enregistrer()}
+  etat.enCours=false;if(courant===etat&&adresse==="#produit-"+etat.p.code){afficher();if(histo.some(h=>h.code===etat.p.code))enregistrer()}
 }
 function afficher(){
   const{p}=courant,base=noter(p),mien=noter(p,reg,strict),z=$("#resultat"),ctl=controler(p);
   const identite=el("div",{class:"identite"},image(p.image_front_url||p.image_front_small_url,miroirDe(p),"photo","Photo du produit : "+nomDe(p),courant.photos),el("div",{},el("h2",{class:"nom"},nomDe(p)),el("p",{class:"doux"},[texte(p.brands),texte(p.quantity)].filter(Boolean).join(", ")),el("p",{class:"doux"},"Code "+p.code)));
-  identite.lastChild.append(el("button",{class:"discret faux",onclick:()=>{histo=histo.filter(h=>h.code!==p.code);ecrireMem("historique",histo);annonce="Produit retiré de ton historique. Scanne de nouveau, ou compare les chiffres avec ceux de l'emballage.";location.hash="scanner"}},"Ce n'est pas mon produit"));
+  identite.lastChild.append(el("button",{class:"discret faux",onclick:()=>{histo=histo.filter(h=>h.code!==p.code);ecrireMem("historique",histo);annonce="Produit retiré de ton historique. Scanne de nouveau, ou compare les chiffres avec ceux de l'emballage.";naviguer("#scanner")}},"Ce n'est pas mon produit"));
   const cmp=comparer(p),rap=courant.rappels,an=Date.now()-365*864e5,recents=Array.isArray(rap)?rap.filter(x=>x.date>an):[];
   if(!rap)chercherRappels(courant);
   const alerte=recents.length?el("div",{class:"fiche alerte",role:"alert"},el("h2",{},"Ce code-barres a fait l'objet d'un rappel"),el("p",{},`${recents[0].date.toLocaleDateString("fr-FR")} : ${recents[0].motif||"motif non précisé"}.`),el("p",{},"Seuls certains lots sont concernés. Compare le numéro de lot de ton produit avec la fiche officielle avant de le consommer."),el("a",{href:recents[0].lien,rel:"noopener"},"Voir la fiche officielle RappelConso")):null;
@@ -228,37 +231,48 @@ function afficherHisto(){
 }
 
 /* ---- Caméra ---- */
-let flux=null,session=0,moteur=null;
+let flux=null,reserve=null,session=0,moteur=null;
 function preparerLecteur(){
   // Safari ne sait pas lire les codes-barres seul : on charge un lecteur embarqué, au premier scan.
   return moteur??=new Promise((ok,non)=>{const s=el("script",{src:"lecteur.js"});s.onload=()=>{try{BarcodeDetectionAPI.prepareZXingModule({overrides:{locateFile:f=>f.endsWith(".wasm")?new URL("zxing_reader.wasm",location.href).href:f}});ok(new BarcodeDetectionAPI.BarcodeDetector({formats:["ean_13","ean_8","upc_a"]}))}catch(e){non(e)}};s.onerror=()=>non(Error("lecteur"));document.head.append(s)}).catch(e=>{moteur=null;throw e});
 }
-function arreter(){session++;flux?.getTracks().forEach(t=>t.stop());flux=null;const v=$("#video");v.srcObject=null;v.hidden=true;$("#viseur").classList.remove("actif");$("#camera").textContent="Ouvrir la caméra";$("#aide").textContent="Place le code-barres dans le cadre. La note s'affiche toute seule."}
+const couper=f=>f?.getTracks().forEach(t=>t.stop());
+// Sur l'écran d'accueil de l'iPhone, une caméra arrêtée redemande l'autorisation : on la met en pause, sans image, jusqu'à la fermeture de l'appli.
+function mettreEnPause(f){if(!appIPhone)return couper(f);f.getTracks().forEach(t=>t.enabled=false);reserve=f}
+const demanderCamera=()=>navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});
+function arreter(){session++;if(flux)mettreEnPause(flux);flux=null;const v=$("#video");v.srcObject=null;v.hidden=true;$("#viseur").classList.remove("actif");$("#camera").textContent="Ouvrir la caméra";$("#aide").textContent="Place le code-barres dans le cadre. La note s'affiche toute seule."}
 async function demarrer(){
   message("");arreter();const s=session,v=$("#video");
   if(!navigator.mediaDevices?.getUserMedia)return message("Ce navigateur ne donne pas accès à la caméra. Ouvre le lien dans Safari ou Chrome, ou tape les chiffres.");
   $("#camera").textContent="Ouverture…";
   try{
-    const f=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});
-    if(s!==session)return f.getTracks().forEach(t=>t.stop());
-    flux=f;v.srcObject=f;v.hidden=false;$("#viseur").classList.add("actif");$("#camera").textContent="Fermer la caméra";await v.play();
+    const reprise=reserve?.getTracks().every(t=>t.readyState==="live")?reserve:null;reserve=null;
+    const f=reprise||await demanderCamera();
+    if(s!==session)return mettreEnPause(f);
+    const montrer=f=>{f.getTracks().forEach(t=>t.enabled=true);flux=f;v.srcObject=f;v.hidden=false;$("#viseur").classList.add("actif");$("#camera").textContent="Fermer la caméra";return v.play()};
+    if(reprise){
+      // Après un passage en arrière-plan, l'iPhone peut rendre une caméra sans image : on en redemande une.
+      const vue=await Promise.race([montrer(f).then(()=>true,()=>false),new Promise(r=>setTimeout(r,2500,false))]);
+      if(s!==session)return;
+      if(!vue){couper(f);flux=null;const g=await demanderCamera();if(s!==session)return mettreEnPause(g);await montrer(g)}
+    }else await montrer(f);
     const d=await preparerLecteur();let avant="",debut=performance.now(),rates=0;
     while(s===session){
       if(v.readyState>=2){let c="";
         try{c=(await d.detect(v)).map(x=>x.rawValue).find(codeValide)||"";rates=0}catch(e){if(++rates>5)throw e}
         if(s!==session)return;
         // Deux lectures identiques de suite, pour écarter les erreurs de lecture.
-        if(c&&c===avant){navigator.vibrate?.(60);arreter();depart=performance.now();location.hash="produit-"+c;return}
+        if(c&&c===avant){navigator.vibrate?.(60);arreter();depart=performance.now();naviguer("#produit-"+c);return}
         if(c)avant=c;
         if(performance.now()-debut>12000)$("#aide").textContent="Rien de lu ? Éloigne un peu le téléphone, évite les reflets, ou tape les chiffres.";
       }
       await new Promise(r=>setTimeout(r,120));
     }
-  }catch(e){if(s!==session)return;arreter();message(e.name==="NotAllowedError"?"La caméra est bloquée. Autorise-la dans les réglages du navigateur pour ce site, ou tape les chiffres.":e.name==="NotFoundError"?"Aucune caméra trouvée sur cet appareil. Tape les chiffres du code-barres.":"Le scanner n'a pas pu démarrer. Recharge la page, ou tape les chiffres.")}
+  }catch(e){if(s!==session)return;arreter();message(e.name==="NotAllowedError"?appIPhone?"La caméra est bloquée. Ferme complètement l'appli, rouvre-la et touche Autoriser, ou tape les chiffres.":"La caméra est bloquée. Autorise-la dans les réglages du navigateur pour ce site, ou tape les chiffres.":e.name==="NotFoundError"?"Aucune caméra trouvée sur cet appareil. Tape les chiffres du code-barres.":"Le scanner n'a pas pu démarrer. Recharge la page, ou tape les chiffres.")}
 }
 $("#camera").onclick=()=>flux?arreter():demarrer();
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&flux)arreter()});
-$("#saisie").onsubmit=e=>{e.preventDefault();const c=$("#code").value.replace(/\D/g,"");if(!codeValide(c))return message("Ce code-barres n'est pas valide. Recopie les 8 ou 13 chiffres imprimés sous les barres.");$("#code").value="";$("#code").blur();depart=performance.now();const h="#produit-"+c;location.hash===h?ouvrir(c):location.hash=h};
+$("#saisie").onsubmit=e=>{e.preventDefault();const c=$("#code").value.replace(/\D/g,"");if(!codeValide(c))return message("Ce code-barres n'est pas valide. Recopie les 8 ou 13 chiffres imprimés sous les barres.");$("#code").value="";$("#code").blur();depart=performance.now();const h="#produit-"+c;adresse===h?ouvrir(c):naviguer(h)};
 
 /* ---- Réglages ---- */
 const garder=()=>{detail="mien";ecrireMem("reglages",{reg,strict})};
@@ -275,11 +289,15 @@ $("#additifs").append(...Object.entries(NIVEAUX).filter(([k])=>k!=="inconnu").ma
 /* ---- Navigation ---- */
 let annonce="",vueAvant="";const positions={};history.scrollRestoration="manual";
 function aller(){
-  const h=location.hash.slice(1),code=h.startsWith("produit-")?h.slice(8):"",vue=code&&codeValide(code)?"produit":["scanner","rechercher","historique","reglages"].includes(h)?h:"scanner";
+  const h=adresse.slice(1),code=h.startsWith("produit-")?h.slice(8):"",vue=code&&codeValide(code)?"produit":["scanner","rechercher","historique","reglages"].includes(h)?h:"scanner";
   if(vue!=="scanner")arreter();positions[vueAvant]=scrollY;vueAvant=vue;tour++;message(annonce,true);const haut=annonce?0:positions[vue]||0;annonce="";
   document.querySelectorAll(".vue").forEach(v=>v.hidden=v.id!=="v-"+vue);
   document.querySelectorAll("nav a").forEach(a=>a.hash==="#"+vue?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+  $("#retour").hidden=!pile.length;
   if(vue==="produit")ouvrir(code);if(vue==="historique")afficherHisto();
   scrollTo(0,["rechercher","historique"].includes(vue)?haut:0);
 }
-addEventListener("hashchange",aller);aller();chargerCiqual();
+addEventListener("hashchange",()=>{adresse=location.hash;aller()});
+if(appIPhone)document.addEventListener("click",e=>{const a=e.target.closest('a[href^="#"]');if(a){e.preventDefault();naviguer(a.hash)}});
+$("#retour").onclick=()=>{adresse=pile.pop();aller()};
+aller();chargerCiqual();
