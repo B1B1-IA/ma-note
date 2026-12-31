@@ -113,7 +113,7 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 
 ## Journal
 
-**Étape en cours :** version 2, comparaison de deux produits et fiche produit plus claire en ligne depuis le 31/12/2026.
+**Étape en cours :** version 2, comparaison de deux produits, fiche produit plus claire et design général en ligne depuis le 31/12/2026.
 
 **Décisions validées**
 
@@ -126,7 +126,7 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 - 31/12/2026 : le deuxième produit comparé entre dans l'historique. Les comparaisons elles-mêmes ne sont pas gardées.
 - 31/12/2026 : comparaison mise en ligne. L'auteur confirme qu'elle fonctionne dans l'appli sur son iPhone.
 - 31/12/2026 : fiche produit plus claire, maquette validée : fourchette sans aiguille pour une note provisoire, alternatives avant « Comparer », double note seulement si elle diffère. Mise en ligne et vérifiée sur le site avec quatre vrais produits, pas encore sur un vrai iPhone.
-- 31/12/2026 : design général revu : historique par jour, retrait annulable, fourchette partout, textes longs repliés, noms et marques nettoyés, menu lisible avec un texte à 200 %. Codé sur la branche `design-general`, pas encore en ligne.
+- 31/12/2026 : design général revu : historique par jour, retrait annulable, fourchette partout, textes longs repliés, noms et marques nettoyés, menu lisible avec un texte à 200 %. Mis en ligne et vérifié sur le site avec trois vrais produits, pas encore sur un vrai iPhone.
 
 **Points ouverts**
 
@@ -138,6 +138,6 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 
 **Idées pour la version 2** : allergènes, cosmétiques (barème séparé), App Store, disponibilité par magasin, profils multiples, statistiques.
 
-**Prochaine action :** valider le design général et le mettre en ligne, essayer l'appli sur l'iPhone, puis faire essayer l'appli à un proche, puis choisir la fonction suivante.
+**Prochaine action :** essayer l'appli sur l'iPhone, la faire essayer à un proche, puis choisir la fonction suivante.
 
 **À retenir pour la suite :** essayer sur un vrai iPhone dès le premier échantillon, et noter de vrais produits le plus tôt possible.
