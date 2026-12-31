@@ -74,7 +74,7 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 - Fiches en français d'abord. Les codes australiens et néo-zélandais (93 et 94) passent après : la base les dit parfois vendus en France.
 - Un jus de citron ne remplace jamais un autre jus.
 
-## Comparaison de deux produits (version 2, pas encore en ligne)
+## Comparaison de deux produits (version 2)
 
 - Départ : la fiche d'un produit. Le deuxième se scanne, se cherche par nom ou se prend dans l'historique.
 - La comparaison suit « Ma note », avec les réglages de chacun.
@@ -105,7 +105,7 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 
 ## Journal
 
-**Étape en cours :** version 2, comparaison de deux produits. Interface, logique et données faites, sur la branche `comparer-deux-produits`. Rien n'est en ligne.
+**Étape en cours :** version 2, comparaison de deux produits en ligne depuis le 31/12/2026.
 
 **Décisions validées**
 
@@ -116,6 +116,7 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 - 31/12/2026 : pas de gagnant à 5 points d'écart ou moins, et comparaison selon « Ma note ».
 - 31/12/2026 : logique de la comparaison validée, avec la règle des notes provisoires.
 - 31/12/2026 : le deuxième produit comparé entre dans l'historique. Les comparaisons elles-mêmes ne sont pas gardées.
+- 31/12/2026 : comparaison mise en ligne. L'auteur confirme qu'elle fonctionne dans l'appli sur son iPhone.
 
 **Points ouverts**
 
@@ -123,10 +124,9 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 - Faire essayer l'appli à un proche, sans explication.
 - Affichage d'une vraie alerte de rappel : testé seulement avec de fausses données.
 
-- Comparaison : l'essayer sur un vrai iPhone après la mise en ligne, surtout le scan du deuxième produit.
 
 **Idées pour la version 2** : allergènes, cosmétiques (barème séparé), App Store, disponibilité par magasin, profils multiples, statistiques.
 
-**Prochaine action :** mettre la comparaison en ligne, avec l'accord de l'auteur.
+**Prochaine action :** faire essayer l'appli à un proche, puis choisir la fonction suivante.
 
 **À retenir pour la suite :** essayer sur un vrai iPhone dès le premier échantillon, et noter de vrais produits le plus tôt possible.
