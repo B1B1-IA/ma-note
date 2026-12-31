@@ -67,6 +67,14 @@ function valeursDe(p){
   v.edulcorants=d.non_nutritive_sweeteners>0||(p.additives_tags||[]).some(t=>EDULCORANTS.includes(codeAdditif(t)));
   return v;
 }
+// Certaines fiches rangent les valeurs pour 100 g sous « produit préparé » (Kinder Bueno, par exemple) : on les remet à leur place.
+function completer(p){
+  const n=p.nutriments||{};if(Object.keys(VALEURS).some(k=>typeof n[VALEURS[k][1]+"_100g"]==="number"))return p;
+  p.nutriments={...n};for(const k in n)if(k.endsWith("_prepared_100g"))p.nutriments[k.replace("_prepared","")]=n[k];
+  return p;
+}
+// Faux si la base n'a pas compris plus de la moitié des ingrédients (liste dans une autre langue) : additifs et Nova seraient trop favorables.
+const lisible=p=>!(p.ingredients_n>=3&&p.unknown_ingredients_n>p.ingredients_n/2);
 // Noms des valeurs absentes, parmi les 7 du tableau nutritionnel obligatoire.
 const enumerer=l=>l.length>1?l.slice(0,-1).join(", ")+" et "+l.at(-1):l[0];
 function absents(p){const v=valeursDe(p);return[...Object.keys(VALEURS).filter(k=>v[k]===null).map(k=>VALEURS[k][0]),...(typeof p.nutriments?.carbohydrates_100g==="number"?[]:["les glucides"])]}
@@ -120,7 +128,7 @@ function criteres(p){
   let lignes=neg.map((x,i)=>({nom:COMPOSANTS[x.id]||x.id,perte:part[i],raison:x.value!=null&&x.unit?`${(+x.value).toLocaleString("fr-FR",{maximumFractionDigits:1})} ${x.unit} pour 100 ${boisson?"ml":"g"}`:""})).filter(l=>l.perte);
   if(perdu&&!lignes.length)lignes=[{nom:"Profil nutritionnel",perte:perdu,raison:"Détail absent de la base"}];
   c.nutrition={points:pts,lignes,note:`Nutri-Score ${(ns.grade||"?").toUpperCase()}`};
-  if(p.ingredients_text||p.additives_tags?.length){
+  if(lisible(p)&&(p.ingredients_text||p.additives_tags?.length)){
     const vus=new Map(),fam=new Map(),surs=[],l=[];
     for(const f of(p.additives_tags||[]).map(ficheAdditif))if(f)vus.set(f.code,f);
     const codes=[...vus.values()],nom=f=>`E${f.code}${f.a?" "+f.a.e:""}`;
@@ -136,7 +144,7 @@ function criteres(p){
     c.additifs={points:libre,lignes:l,note:codes.length?"":"Aucun additif déclaré"};
   }
   const nova=+p.nova_group;
-  if(nova>=1&&nova<=4){const pt=[20,16,10,0][nova-1];
+  if(nova===4||nova>=1&&nova<4&&lisible(p)){const pt=[20,16,10,0][nova-1];
     if(nova===4&&lecithineSeule(p))c.transformation={points:10,lignes:[{nom:"Ultra-transformé par la lécithine seule",perte:10,raison:"Groupe Nova 4 sur 4, mais cet émulsifiant (E322) est le seul indice. L'EFSA ne lui trouve pas de risque : perte réduite de moitié."}],note:""};
     else c.transformation={points:pt,lignes:pt<20?[{nom:["","Ingrédient culinaire","Aliment transformé","Aliment ultra-transformé"][nova-1],perte:20-pt,raison:`Groupe Nova ${nova} sur 4`}]:[],note:pt===20?"Peu ou pas transformé":""}}
   const bio=(p.labels_tags||[]).includes("en:organic");
@@ -177,6 +185,7 @@ function controler(p,maintenant=Date.now()){
   const imp=[["sugars","carbohydrates"],["saturated-fat","fat"]].some(([a,b])=>v(a)!==null&&v(b)!==null&&v(a)>v(b)+.1)||(v("fat")||0)+(v("carbohydrates")||0)+(v("proteins")||0)+(v("salt")||0)>105;
   r.push({ok:!imp,grave:imp,texte:imp?"Valeurs impossibles dans le tableau nutritionnel":"Aucune valeur impossible"});
   r.push({ok:!!p.ingredients_text,texte:p.ingredients_text?"Liste d'ingrédients présente":"Liste d'ingrédients absente"});
+  if(!lisible(p))r.push({ok:false,texte:`Liste d'ingrédients mal reconnue : ${p.unknown_ingredients_n} sur ${p.ingredients_n} inconnus de la base`});
   const ns=p.nutriscore?.["2023"];
   if(typeof ns?.score==="number"&&ns.data?.components?.negative?.length&&ns.preparation!=="prepared"){const x=valeursDe(p);
     if(Object.keys(VALEURS).every(k=>x[k]!==null)){const s=calculerNutriscore(x,ns.data);r.push({ok:s.grade===ns.grade,texte:s.grade===ns.grade?"Nutri-Score recalculé par l'application : même lettre":`Nutri-Score recalculé par l'application : ${s.grade.toUpperCase()} au lieu de ${String(ns.grade).toUpperCase()}`})}}
@@ -189,6 +198,6 @@ function controler(p,maintenant=Date.now()){
 function codeValide(c){if(!/^(\d{8}|\d{12}|\d{13})$/.test(c))return false;const d=[...c].map(Number),k=d.pop();return(10-d.reverse().reduce((s,x,i)=>s+x*(i%2?1:3),0)%10)%10===k}
 function choisir(p,liste,reg,strict){
   const moi=noter(p,reg,strict).note,vus=new Set([p.code]),noms=new Set();
-  return liste.map(q=>({q,r:noter(q,reg,strict)})).filter(({q,r})=>r&&!r.estime.length&&r.note>moi&&!r.partielle.length&&controler(q).niveau!=="faible"&&q.product_name&&!vus.has(q.code)&&vus.add(q.code))
+  return liste.map(q=>({q,r:noter(q,reg,strict)})).filter(({q,r})=>r&&!r.estime.length&&r.note>moi&&!r.partielle.length&&controler(q).niveau!=="faible"&&absents(q).length<=2&&q.product_name&&!vus.has(q.code)&&vus.add(q.code))
    .sort((a,b)=>b.r.note-a.r.note).filter(({q})=>{const k=(q.product_name+"|"+(q.brands||"")).toLowerCase();return!noms.has(k)&&noms.add(k)}).slice(0,5);
 }

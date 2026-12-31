@@ -1,4 +1,4 @@
-const API="https://world.openfoodfacts.org/",CHAMPS="code,product_name,product_name_fr,brands,quantity,image_front_url,image_front_small_url,nutriscore,nutriments,nutriments_estimated,nova_group,additives_tags,ingredients_text,labels_tags,categories_tags,last_modified_t";
+const API="https://world.openfoodfacts.org/",CHAMPS="code,product_name,product_name_fr,brands,quantity,image_front_url,image_front_small_url,nutriscore,nutriments,nutriments_estimated,ingredients_n,unknown_ingredients_n,nova_group,additives_tags,ingredients_text,labels_tags,categories_tags,last_modified_t";
 const $=s=>document.querySelector(s);
 function el(t,a={},...e){const n=document.createElement(t);for(const[k,v]of Object.entries(a))k==="class"?n.className=v:k.startsWith("on")?n.addEventListener(k.slice(2),v):n.setAttribute(k,v);n.append(...e.filter(x=>x!=null));return n}
 // Paliers d'affichage. 60 est le seuil validé ; 80 et 40 ne servent qu'à la couleur et au mot.
@@ -69,7 +69,7 @@ async function chercher(mots){
 }
 async function alternatives(p){
   let pool=[];
-  const champs="code,product_name,product_name_fr,brands,quantity,nutriscore_grade,nutriscore_score,nutriscore_data,nutriments,nova_group,additives,additives_tags,labels,labels_tags,ingredients_text,last_modified_t,image_front_small_url,lang,selected_images";
+  const champs="code,product_name,product_name_fr,brands,quantity,nutriscore_grade,nutriscore_score,nutriscore_data,nutriments,ingredients_n,unknown_ingredients_n,nova_group,additives,additives_tags,labels,labels_tags,ingredients_text,last_modified_t,image_front_small_url,lang,selected_images";
   // shortcut: 3 rayons au plus par produit, base dédiée à prévoir pour le grand public.
   for(const c of(p.categories_tags||[]).slice(-3).reverse()){
     let l;
@@ -117,7 +117,7 @@ async function ouvrir(code){
     const r=await lire(`${API}api/v2/product/${code}.json?fields=${CHAMPS}`);if(n!==tour)return;
     const p=r?.product;
     if(!p||r.status===0){$("#resultat").replaceChildren(el("div",{class:"fiche"},el("h2",{},"Produit absent de la base"),el("p",{},`Aucune fiche pour le code ${code}. Vérifie les chiffres, ou ajoute le produit sur Open Food Facts pour aider tout le monde.`),el("div",{class:"actions"},el("a",{class:"bouton",href:"#scanner"},"Scanner un autre produit"),el("a",{href:`https://fr.openfoodfacts.org/produit/${code}`,rel:"noopener"},"Voir sur Open Food Facts"))));return}
-    p.code=code;p.ref=await referenceCiqual(p);if(n!==tour)return;courant={p,pool:null,photos:new Map(),t0:performance.now()};vus.set(code,courant);afficher();courant.temps=(performance.now()-t0)/1000;enregistrer();
+    p.code=code;completer(p);p.ref=await referenceCiqual(p);if(n!==tour)return;courant={p,pool:null,photos:new Map(),t0:performance.now()};vus.set(code,courant);afficher();courant.temps=(performance.now()-t0)/1000;enregistrer();
   }catch(e){if(n===tour)$("#resultat").replaceChildren(el("div",{class:"fiche"},el("p",{},e.message),el("button",{class:"fort",onclick:()=>ouvrir(code)},"Réessayer")))}
 }
 function enregistrer(){
@@ -151,7 +151,7 @@ function afficher(){
   // Le choix commande le cadran et le détail ; les deux notes restent toujours visibles.
   const onglet=(k,t,x)=>el("button",{"aria-pressed":String(detail===k),onclick:()=>{detail=k;courant.t0=performance.now();afficher()}},t,el("b",{},(approx(x)?"≈":"")+x.note));
   // Un critère inconnu est laissé de côté : on donne la fourchette possible.
-  const manques=[...base.estime,...r.partielle.map(k=>`${NOMS[k].toLowerCase()} : ${k==="additifs"?"liste d'ingrédients absente":"degré de transformation inconnu"}, donc non compté`)];
+  const manques=[...base.estime,...r.partielle.map(k=>`${NOMS[k].toLowerCase()} : ${!lisible(p)?"liste d'ingrédients mal reconnue par la base (souvent une autre langue)":k==="additifs"?"liste d'ingrédients absente":"degré de transformation inconnu"}, donc non compté`)];
   const tete=el("div",{class:"fiche tete p-"+(r.partielle.length?0:palier(r.note))},identite,cadran(r,courant.t0),
     el("div",{class:"onglets"},onglet("mien","Ma note",mien),onglet("base","Note de base",base)),
     el("p",{class:"seconde"},detail==="base"?"La même pour tout le monde":"Calculée avec tes réglages"),
