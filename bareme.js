@@ -152,6 +152,9 @@ function borneDe(p,ns=nutriscoreDe(p)){
   if(!boisson&&s>22.5&&p.nova_group!=1&&!t.includes("en:dried-fruits"))return`Riche en sucres (${s.toLocaleString("fr-FR",{maximumFractionDigits:1})} g pour 100 g)`;
   return"";
 }
+// Plus de 10 g de graisses saturées pour 100 g : 65 au plus. Les huiles, les fruits à coque et leurs purées ont déjà leur propre calcul.
+const PLAFOND_SATURES=65;
+function saturesDe(p,ns){const s=(ns.valeurs||valeursDe(p)).saturated_fat;return s>10&&ns.data.is_fat_oil_nuts_seeds!=1?`Riche en graisses saturées (${enClair(s,"g")} pour 100 g)`:""}
 function criteres(p){
   const c={},ns=nutriscoreDe(p),d=ns.data;
   // Sans Nutri-Score calculé, pas de note : mieux vaut se taire que deviner.
@@ -201,9 +204,9 @@ function noter(p,reg={},strict=false){
   const blocs=cles.map(k=>{const f=100*mult(k)/s;return{cle:k,max:POIDS[k]*f,points:c[k].points*f,note:c[k].note,lignes:c[k].lignes.map(l=>({...l,perte:l.perte*f}))}});
   // Un additif à risque élevé limite toute la note, sauf si le critère additifs est ignoré.
   const eleve=c.additifs?.lignes.some(l=>l.niveau==="eleve")&&mult("additifs")>0,ns=nutriscoreDe(p);
-  const borne=borneDe(p,ns);
-  const max=eleve?PLAFOND_ELEVE:borne?59+(purJusBio(p)?POIDS.bio:0):strict&&+p.nova_group===4?59:100;
-  const limite=eleve?"Additif à risque élevé":borne?(purJusBio(p)?"Pur jus bio, "+borne[0].toLowerCase()+borne.slice(1):borne):"Mode strict";
+  const borne=borneDe(p,ns),satures=saturesDe(p,ns);
+  const max=eleve?PLAFOND_ELEVE:borne?59+(purJusBio(p)?POIDS.bio:0):strict&&+p.nova_group===4?59:satures?PLAFOND_SATURES:100;
+  const limite=eleve?"Additif à risque élevé":borne?(purJusBio(p)?"Pur jus bio, "+borne[0].toLowerCase()+borne.slice(1):borne):strict&&+p.nova_group===4?"Mode strict":satures;
   let brut=blocs.reduce((t,b)=>t+b.points,0),plafond=0;
   if(brut>max){plafond=brut-max;brut=max}
   // Fourchette : critères inconnus à zéro point, puis au maximum.
