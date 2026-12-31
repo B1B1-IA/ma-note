@@ -215,6 +215,8 @@ function controler(p,maintenant=Date.now()){
   return{niveau:r.some(x=>x.grave)||ko>2?"faible":ko?"moyenne":"bonne",points:r};
 }
 function codeValide(c){if(!/^(\d{8}|\d{12}|\d{13})$/.test(c))return false;const d=[...c].map(Number),k=d.pop();return(10-d.reverse().reduce((s,x,i)=>s+x*(i%2?1:3),0)%10)%10===k}
+// Fiche en français, hors codes-barres enregistrés en Australie ou en Nouvelle-Zélande (93 et 94), parfois mal étiquetés.
+const courantIci=q=>q.lang==="fr"&&!/^9[34]\d{11}$/.test(q.code);
 function choisir(p,liste,reg,strict){
   const moi=noter(p,reg,strict).note,vus=new Set([p.code]),noms=new Set();
   // Un jus de citron est bien noté, mais il ne remplace pas une boisson.
@@ -222,7 +224,7 @@ function choisir(p,liste,reg,strict){
   const l=liste.filter(q=>citron(p)||!citron(q)).map(q=>({q,r:noter(q,reg,strict)})).filter(({q,r})=>r&&!r.estime.length&&r.note>moi&&!r.partielle.length&&controler(q).niveau!=="faible"&&absents(q).length<=2&&q.product_name&&!vus.has(q.code)&&vus.add(q.code))
    .sort((a,b)=>b.r.note-a.r.note).filter(({q})=>{const k=(q.product_name+"|"+(q.brands||"")).toLowerCase();return!noms.has(k)&&noms.add(k)});
   // Fiches en français d'abord : la base dit « vendu en France » de produits introuvables ici.
-  const fr=l.filter(({q})=>q.lang==="fr");
+  const fr=l.filter(({q})=>courantIci(q));
   return(fr.length>=3?fr:[...fr,...l.filter(x=>!fr.includes(x))]).slice(0,5);
 }
 

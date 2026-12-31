@@ -76,7 +76,7 @@ async function alternatives(p){
     try{l=(await moteurRecherche(`categories:"${c.replace(/["\\]/g,"")}" countries:"en:france" nutriscore_grade:(${grades})`,`page_size=50&sort_by=-unique_scans_n&fields=${CHAMPS_LISTE}`)).map(q=>convertir(q,p))}
     catch(e){if(/Trop de/.test(e.message))throw e;
       l=(await lire(`${API}api/v2/search?categories_tags=${encodeURIComponent(c)}&countries_tags=en:france&nutrition_grades_tags=${encodeURIComponent("a|b|c")}&sort_by=unique_scans_n&page_size=50&fields=${CHAMPS}`))?.products||[]}
-    pool=pool.concat(l.filter(q=>codeValide(String(q.code))));if(choisir(p,pool,reg,strict).filter(({q})=>q.lang==="fr").length>=3)break;
+    pool=pool.concat(l.filter(q=>codeValide(String(q.code))));if(choisir(p,pool,reg,strict).filter(({q})=>courantIci(q)).length>=3)break;
   }
   return pool;
 }
