@@ -119,13 +119,14 @@ function comparer(p){
 }
 
 const estSnack=p=>(p.categories_tags||[]).includes("en:snacks");
-// Raison pour laquelle un produit ne peut pas dépasser 59, ou rien. 22,5 g : seuil « élevé en sucres » de l'étiquetage britannique (Food Standards Agency).
+// Raison pour laquelle un produit ne peut pas dépasser 59, ou rien. 22,5 g : seuil « élevé en sucres » de l'étiquetage britannique (Food Standards Agency). 5 g pour les boissons : choix validé par Aubin, pour traiter tous les jus de la même façon.
 function borneDe(p,ns=nutriscoreDe(p)){
   if(ns.raison)return"";
   const t=p.categories_tags||[],s=valeursDe(p).sugars,g=(ns.grade||"").toUpperCase(),boisson=ns.data.is_beverage==1;
   // Le sucre du lait est naturel : le lait nature n'est pas concerné. Les fruits secs et les aliments bruts non plus.
   const lait=t.includes("en:milks")&&s!==null&&s<=6;
   if(/^[CDE]$/.test(g)&&!lait&&(boisson||estSnack(p)))return`${boisson?"Boisson":"Snack"} de Nutri-Score ${g}`;
+  if(boisson&&!lait&&s>5)return`Boisson sucrée (${s.toLocaleString("fr-FR",{maximumFractionDigits:1})} g pour 100 ml)`;
   if(!boisson&&s>22.5&&p.nova_group!=1&&!t.includes("en:dried-fruits"))return`Riche en sucres (${s.toLocaleString("fr-FR",{maximumFractionDigits:1})} g pour 100 g)`;
   return"";
 }
