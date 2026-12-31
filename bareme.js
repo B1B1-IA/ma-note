@@ -118,6 +118,17 @@ function comparer(p){
   return[["Sucres","sugars",15],["Graisses saturées","saturated_fat",6],["Sel","salt",1]].map(([nom,k,seuil])=>{const m=p.ref.valeurs[VALEURS[k][2]];return{nom,produit:v[k],moyenne:m,ecart:v[k]!==null&&m!==null&&Math.abs(v[k]-m)>Math.max(seuil,.8*m)}}).filter(l=>l.produit!==null&&l.moyenne!==null);
 }
 
+const estSnack=p=>(p.categories_tags||[]).includes("en:snacks");
+// Raison pour laquelle un produit ne peut pas dépasser 59, ou rien. 22,5 g : seuil « élevé en sucres » de l'étiquetage britannique (Food Standards Agency).
+function borneDe(p,ns=nutriscoreDe(p)){
+  if(ns.raison)return"";
+  const t=p.categories_tags||[],s=valeursDe(p).sugars,g=(ns.grade||"").toUpperCase(),boisson=ns.data.is_beverage==1;
+  // Le sucre du lait est naturel : le lait nature n'est pas concerné. Les fruits secs et les aliments bruts non plus.
+  const lait=t.includes("en:milks")&&s!==null&&s<=6;
+  if(/^[CDE]$/.test(g)&&!lait&&(boisson||estSnack(p)))return`${boisson?"Boisson":"Snack"} de Nutri-Score ${g}`;
+  if(!boisson&&s>22.5&&p.nova_group!=1&&!t.includes("en:dried-fruits"))return`Riche en sucres (${s.toLocaleString("fr-FR",{maximumFractionDigits:1})} g pour 100 g)`;
+  return"";
+}
 function criteres(p){
   const c={},ns=nutriscoreDe(p),d=ns.data;
   // Sans Nutri-Score calculé, pas de note : mieux vaut se taire que deviner.
@@ -145,7 +156,7 @@ function criteres(p){
   }
   const nova=+p.nova_group;
   if(nova>=1&&nova<=4){// Conserves et produits simples (Nova 3) bien notés par le Nutri-Score : perte réduite de moitié.
-    const simple=nova===3&&/^[ab]$/i.test(ns.grade||""),pt=simple?15:[20,16,10,0][nova-1];
+    const simple=nova===3&&!estSnack(p)&&/^[ab]$/i.test(ns.grade||""),pt=simple?15:[20,16,10,0][nova-1];
     if(nova===4&&lecithineSeule(p))c.transformation={points:10,lignes:[{nom:"Ultra-transformé par la lécithine seule",perte:10,raison:"Groupe Nova 4 sur 4, mais cet émulsifiant (E322) est le seul indice. L'EFSA ne lui trouve pas de risque : perte réduite de moitié."}],note:""};
     else c.transformation={points:pt,lignes:pt<20?[{nom:["","Ingrédient culinaire","Aliment transformé","Aliment ultra-transformé"][nova-1],perte:20-pt,raison:`Groupe Nova ${nova} sur 4`+(simple?`, mais Nutri-Score ${ns.grade.toUpperCase()} : perte réduite de moitié`:"")}]:[],note:pt===20?"Peu ou pas transformé":""}}
   const bio=(p.labels_tags||[]).includes("en:organic");
@@ -167,10 +178,9 @@ function noter(p,reg={},strict=false){
   const blocs=cles.map(k=>{const f=100*mult(k)/s;return{cle:k,max:POIDS[k]*f,points:c[k].points*f,note:c[k].note,lignes:c[k].lignes.map(l=>({...l,perte:l.perte*f}))}});
   // Un additif à risque élevé limite toute la note, sauf si le critère additifs est ignoré.
   const eleve=c.additifs?.lignes.some(l=>l.niveau==="eleve")&&mult("additifs")>0,ns=nutriscoreDe(p);
-  // Une boisson ou un snack de Nutri-Score C, D ou E ne peut pas être « Bon ».
-  const type=ns.data.is_beverage==1?"Boisson":(p.categories_tags||[]).includes("en:snacks")?"Snack":"",borne=type&&/^[cde]$/i.test(ns.grade||"");
+  const borne=borneDe(p,ns);
   const max=eleve?PLAFOND_ELEVE:borne||strict&&+p.nova_group===4?59:100;
-  const limite=eleve?"Additif à risque élevé":borne?`${type} de Nutri-Score ${ns.grade.toUpperCase()}`:"Mode strict";
+  const limite=eleve?"Additif à risque élevé":borne||"Mode strict";
   let brut=blocs.reduce((t,b)=>t+b.points,0),plafond=0;
   if(brut>max){plafond=brut-max;brut=max}
   // Fourchette : critères inconnus à zéro point, puis au maximum.
@@ -203,6 +213,26 @@ function controler(p,maintenant=Date.now()){
 function codeValide(c){if(!/^(\d{8}|\d{12}|\d{13})$/.test(c))return false;const d=[...c].map(Number),k=d.pop();return(10-d.reverse().reduce((s,x,i)=>s+x*(i%2?1:3),0)%10)%10===k}
 function choisir(p,liste,reg,strict){
   const moi=noter(p,reg,strict).note,vus=new Set([p.code]),noms=new Set();
-  return liste.map(q=>({q,r:noter(q,reg,strict)})).filter(({q,r})=>r&&!r.estime.length&&r.note>moi&&!r.partielle.length&&controler(q).niveau!=="faible"&&absents(q).length<=2&&q.product_name&&!vus.has(q.code)&&vus.add(q.code))
-   .sort((a,b)=>b.r.note-a.r.note).filter(({q})=>{const k=(q.product_name+"|"+(q.brands||"")).toLowerCase();return!noms.has(k)&&noms.add(k)}).slice(0,5);
+  const l=liste.map(q=>({q,r:noter(q,reg,strict)})).filter(({q,r})=>r&&!r.estime.length&&r.note>moi&&!r.partielle.length&&controler(q).niveau!=="faible"&&absents(q).length<=2&&q.product_name&&!vus.has(q.code)&&vus.add(q.code))
+   .sort((a,b)=>b.r.note-a.r.note).filter(({q})=>{const k=(q.product_name+"|"+(q.brands||"")).toLowerCase();return!noms.has(k)&&noms.add(k)});
+  // Fiches en français d'abord : la base dit « vendu en France » de produits introuvables ici.
+  const fr=l.filter(({q})=>q.lang==="fr");
+  return(fr.length>=3?fr:[...fr,...l.filter(x=>!fr.includes(x))]).slice(0,5);
+}
+
+// Autres fiches du même produit, mieux remplies : même marque et au moins la moitié des mots du nom.
+const motsDe=t=>[...new Set(t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/['’]s\b/g,"s").split(/[^a-z0-9]+/).filter(m=>m.length>2&&!/\d/.test(m)&&!/^(les|des|aux|une|pour|avec|sans|the)$/.test(m)))];
+function memeProduit(p,nom,marque,liste){
+  const n=motsDe(nom),m=motsDe(marque),vus=new Set([p.code]);
+  return liste.map(({q,nom:x,marque:y})=>{const w=motsDe(x+" "+y);return{q,r:noter(q),n:n.filter(k=>w.includes(k)).length,m:!m.length||m.some(k=>w.includes(k))}})
+    .filter(x=>x.r&&!x.r.partielle.length&&!x.r.estime.length&&x.m&&x.n>=Math.max(1,n.length/2)&&!vus.has(x.q.code)&&vus.add(x.q.code)).sort((a,b)=>b.n-a.n).slice(0,3);
+}
+// Valeurs lues sur la fiche, pour les montrer même quand la note est estimée ou impossible.
+const connues=p=>{const v=valeursDe(p),g=p.nutriments?.carbohydrates_100g,f=(x,u)=>`${x.toLocaleString("fr-FR",{maximumFractionDigits:u==="kJ"?0:1})} ${u}`;
+  return[...Object.keys(VALEURS).filter(k=>v[k]!==null).map(k=>`${VALEURS[k][0].replace(/^(l'|les |le )/,"")} ${f(v[k],UNITES[k]||"g")}`),...(typeof g==="number"?["glucides "+f(g,"g")]:[])]};
+// Copie réduite d'une fiche, gardée dans l'historique pour recalculer la note sans réseau.
+function alleger(p){
+  const cles=Object.values(VALEURS).map(v=>v[1]+"_100g"),garde=(o,f)=>Object.fromEntries(Object.entries(o||{}).filter(([k])=>f(k))),ns=p.nutriscore?.["2023"];
+  return{...garde(p,k=>["code","nova_group","additives_tags","labels_tags","categories_tags","ingredients_text","ingredients_n","unknown_ingredients_n","quantity","last_modified_t","ref"].includes(k)),
+    nutriments:garde(p.nutriments,k=>/_100g$/.test(k)&&!/_prepared/.test(k)),nutriments_estimated:garde(p.nutriments_estimated,k=>cles.includes(k)),nutriscore:ns?{"2023":ns}:undefined};
 }
