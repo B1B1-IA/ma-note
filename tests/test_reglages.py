@@ -14,7 +14,7 @@ with sync_playwright() as p:
     def etat(t):
         pg.wait_for_timeout(500);print(t,"|",pg.inner_text(".lecture").replace("\n"," "),"|",pg.inner_text(".seconde"),"| onglet",pg.inner_text(".onglets [aria-pressed=true]"),pg.inner_text(".total"))
         for i in(1,0):pg.click(f".onglets button >> nth={i}");print("   ",pg.inner_text(".onglets [aria-pressed=true]").replace("\n"," "),"cadran",pg.inner_text(".lecture").replace("\n"," "),pg.inner_text(".total").replace("\n"," "),pg.locator(".critere").count(),"critères")
-    pg.goto(F);etat("départ");assert "52" in pg.inner_text(".lecture")
+    pg.goto(F);pg.wait_for_timeout(500);assert "52" in pg.inner_text(".lecture") and not pg.locator(".onglets").count()
     pg.click("nav >> text=Réglages");pg.check('[name=r-transformation][value="0"]');pg.goto(F);etat("sans transfo");assert "59" in pg.inner_text(".lecture")
     pg.reload();etat("rechargé")
     pg.click("nav >> text=Historique");pg.wait_for_timeout(200);print("histo",pg.inner_text(".mini"));pg.click("#liste a");etat("depuis historique")
