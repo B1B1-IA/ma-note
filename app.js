@@ -76,16 +76,23 @@ async function devinerRayon(p){
   return[];
 }
 async function alternatives(p){
-  const pool=[];const grades=/^(Boisson|Snack)/.test(borneDe(p))&&!estJus(p)?"a OR b":"a OR b OR c";
-  // shortcut: 3 rayons au plus par produit, base dédiée à prévoir pour le grand public.
-  const connu=p.categories_tags?.length,rayons=connu?p.categories_tags:nomDe(p)==="Produit sans nom"?[]:await devinerRayon(p);pool.devine=!connu&&rayons.length>0;
-  for(const c of rayons.slice(-3).reverse()){
-    let l;
-    try{l=(await moteurRecherche(`categories:"${c.replace(/["\\]/g,"")}" countries:"en:france" nutriscore_grade:(${grades})`,`page_size=50&sort_by=-unique_scans_n&fields=${CHAMPS_LISTE}`)).map(q=>convertir(q,p))}
-    catch(e){if(/Trop de/.test(e.message))throw e;
-      l=(await lire(`${API}api/v2/search?categories_tags=${encodeURIComponent(c)}&countries_tags=en:france&nutrition_grades_tags=${encodeURIComponent("a|b|c")}&sort_by=unique_scans_n&page_size=50&fields=${CHAMPS}`))?.products||[]}
-    pool.push(...l.filter(q=>codeValide(String(q.code))));if(choisir(p,pool,reg,strict).filter(({q})=>courantIci(q)).length>=3)break;
+  const pool=[],vuRayon=new Set(),assez=()=>choisir(p,pool,reg,strict).filter(({q})=>courantIci(q)).length>=3;
+  // Du rayon le plus précis au plus large ; les Nutri-Score D seulement s'il n'y a pas assez de mieux.
+  async function fouiller(rayons,grades){
+    for(const c of rayons){
+      if(assez())return;if(vuRayon.has(c+grades))continue;vuRayon.add(c+grades);
+      let l;
+      try{l=(await moteurRecherche(`categories:"${c}" countries:"en:france" nutriscore_grade:(${grades})`,`page_size=50&sort_by=-unique_scans_n&fields=${CHAMPS_LISTE}`)).map(q=>convertir(q,p))}
+      catch(e){if(/Trop de/.test(e.message))throw e;
+        l=(await lire(`${API}api/v2/search?categories_tags=${encodeURIComponent(c)}&countries_tags=en:france&nutrition_grades_tags=${encodeURIComponent(grades.replaceAll(" OR ","|"))}&sort_by=unique_scans_n&page_size=50&fields=${CHAMPS}`))?.products||[]}
+      pool.push(...l.filter(q=>codeValide(String(q.code))));
+    }
   }
+  // À 59, un Nutri-Score C ne fera pas mieux, sauf pour les jus (exception du pur jus bio).
+  const grades=noter(p,reg,strict).note>=59&&/^(Boisson|Snack)/.test(borneDe(p))&&!estJus(p)?"a OR b":"a OR b OR c";
+  let rayons=rayonsUtiles(p.categories_tags||[]);await fouiller(rayons,grades);
+  if(!assez()&&nomDe(p)!=="Produit sans nom"&&!rayons.length){rayons=rayonsUtiles(await devinerRayon(p));pool.devine=rayons.length>0;await fouiller(rayons,grades)}
+  if(grades!=="a OR b")await fouiller(rayons,"d");
   return pool;
 }
 // Quand la fiche est trop vide : le même produit existe souvent sous un autre code, mieux rempli.
@@ -209,7 +216,7 @@ $(".puces").onclick=e=>{const b=e.target.closest("button");if(b){$("#mots").valu
 /* ---- Historique ---- */
 function afficherHisto(){
   // Une fiche abîmée garde son ancienne note plutôt que de bloquer la liste.
-  histo=histo.map(h=>{try{return h.p?{...h,...resume(h.p)}:h}catch{return h}});
+  histo=histo.map(h=>{try{const n=h.p&&resume(h.p);return n&&(n.note!==null||h.note===null)?{...h,...n}:h}catch{return h}});
   const z=$("#liste"),iphone=/iPhone|iPad/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1;
   const conseil=iphone&&!navigator.standalone?el("p",{class:"message info"},"Tu utilises l'application dans le navigateur. Pour garder ton historique, touche « Partager », puis « Sur l'écran d'accueil », et ouvre-la toujours depuis son icône. En navigation privée, l'historique s'efface à la fermeture."):"";
   if(!histo.length)return z.replaceChildren(conseil,el("div",{class:"fiche vide"},el("p",{},"Les produits que tu scannes apparaîtront ici."),el("a",{href:"#scanner"},"Scanner un produit")));

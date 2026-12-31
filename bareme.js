@@ -111,6 +111,8 @@ function nutriscoreDe(p){
   if(exempt)return{raison:`Le Nutri-Score officiel ne s'applique pas à cette famille de produits${SANS_SCORE[exempt]?` (${SANS_SCORE[exempt]})`:""}.`};
   const prete=ns?.data?.is_beverage==1&&secDe(p)>0&&absents(p).length<=2;
   if(ns?.preparation==="prepared"&&!prete)return{raison:"Ce produit se prépare avant d'être mangé (soupe en sachet, poudre, sirop…) et la base n'indique pas les valeurs une fois préparé."};
+  // Sans rayon, plus de 60 g de protéines pour 100 g : c'est une poudre de complément, que le Nutri-Score exclut.
+  if(!tags.length&&p.nutriments?.proteins_100g>60)return{raison:"C'est une poudre de protéines. Le Nutri-Score officiel ne s'applique pas aux compléments alimentaires."};
   let d={...ns?.data};const estime=ns?.preparation==="prepared"?["valeurs : très diluées, donc considérées comme celles de la boisson prête"]:[];
   if(!tags.length){
     const n=p.nutriments||{},sec=(n.fat_100g||0)+(n.carbohydrates_100g||0)+(n.proteins_100g||0),q=p.quantity||"";
@@ -269,6 +271,8 @@ function miroirDe(p){
   const s=p.selected_images?.front,l=Array.isArray(s)?s:Object.entries(p.images||{}).filter(([k])=>/^front_/.test(k)).map(x=>x[1]),i=(l.find(x=>String(x?.rev)===m[2])||l[0])?.imgid;
   return/^\d+$/.test(i)?`https://openfoodfacts-images.s3.eu-west-3.amazonaws.com/data/${m[1]}/${i}.400.jpg`:"";
 }
+// Les 5 rayons les plus précis, du plus précis au plus large, sans les rayons fourre-tout ni ceux saisis à la main.
+const rayonsUtiles=l=>l.filter(t=>/^[a-z]{2}:[a-z0-9-]+$/.test(t)&&!/(snacks|-products|-foods|beverages|-preparations|:breakfasts|:desserts|:vegan|:fats|:meals|:bars|:appetizers)$/.test(t)).slice(-5).reverse();
 // Rayon le plus probable d'une fiche sans rayon : ceux d'au moins la moitié des produits au nom proche, du plus large au plus précis.
 function rayonsCommuns(l){
   const c=l.map(q=>q.categories_tags||q.categories||[]).filter(x=>x.length);if(c.length<3)return[];
