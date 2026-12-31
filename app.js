@@ -319,7 +319,7 @@ function afficherHisto(){
   const conseil=iphone&&!navigator.standalone?el("p",{class:"message info"},"Tu utilises l'application dans le navigateur. Pour garder ton historique, touche « Partager », puis « Sur l'écran d'accueil », et ouvre-la toujours depuis son icône. En navigation privée, l'historique s'efface à la fermeture."):"";
   if(!histo.length)return z.replaceChildren(conseil,el("div",{class:"fiche vide"},el("p",{},"Les produits que tu scannes apparaîtront ici."),el("a",{href:"#scanner"},"Scanner un produit")));
   let sur=false;
-  const vider=el("button",{class:"discret",onclick:()=>{if(!sur){sur=true;vider.textContent="Confirmer : tout effacer";return}retirer(histo.map(h=>h.code),"Historique effacé")}},"Tout effacer");
+  const vider=el("button",{class:"discret danger",onclick:()=>{if(!sur){sur=true;vider.textContent="Confirmer : tout effacer";return}retirer(histo.map(h=>h.code),"Historique effacé")}},"Tout effacer");
   const copier=el("button",{onclick:async()=>{const t=histo.map(h=>[h.code,h.nom,h.note==null?"note impossible":h.plage?`entre ${h.plage.join(" et ")}/100`:(h.estime?"≈":"")+h.note+"/100",h.temps!=null?nb(h.temps)+" s":"",h.alt!=null?h.alt+" alternatives":"","confiance "+(h.confiance||"?")].filter(Boolean).join(" ; ")).join("\n");
     try{await navigator.clipboard.writeText(t);copier.textContent="Résultats copiés"}catch{copier.textContent="Copie refusée par le navigateur"}setTimeout(()=>copier.textContent="Copier mes résultats",2500)}},"Copier mes résultats");
   const jours=new Map;for(const h of histo){const j=jourDe(h.date);jours.set(j,[...jours.get(j)||[],h])}
