@@ -73,7 +73,7 @@ function completer(p){
   p.nutriments={...n};for(const k in n)if(k.endsWith("_prepared_100g"))p.nutriments[k.replace("_prepared","")]=n[k];
   return p;
 }
-// Faux si la base n'a pas compris plus de la moitié des ingrédients (liste dans une autre langue) : additifs et Nova seraient trop favorables.
+// Faux si la base n'a pas compris plus de la moitié des ingrédients (liste dans une autre langue) : la note est alors signalée comme estimée, et le produit n'est pas proposé en alternative.
 const lisible=p=>!(p.ingredients_n>=3&&p.unknown_ingredients_n>p.ingredients_n/2);
 // Noms des valeurs absentes, parmi les 7 du tableau nutritionnel obligatoire.
 const enumerer=l=>l.length>1?l.slice(0,-1).join(", ")+" et "+l.at(-1):l[0];
@@ -128,7 +128,7 @@ function criteres(p){
   let lignes=neg.map((x,i)=>({nom:COMPOSANTS[x.id]||x.id,perte:part[i],raison:x.value!=null&&x.unit?`${(+x.value).toLocaleString("fr-FR",{maximumFractionDigits:1})} ${x.unit} pour 100 ${boisson?"ml":"g"}`:""})).filter(l=>l.perte);
   if(perdu&&!lignes.length)lignes=[{nom:"Profil nutritionnel",perte:perdu,raison:"Détail absent de la base"}];
   c.nutrition={points:pts,lignes,note:`Nutri-Score ${(ns.grade||"?").toUpperCase()}`};
-  if(lisible(p)&&(p.ingredients_text||p.additives_tags?.length)){
+  if(p.ingredients_text||p.additives_tags?.length){
     const vus=new Map(),fam=new Map(),surs=[],l=[];
     for(const f of(p.additives_tags||[]).map(ficheAdditif))if(f)vus.set(f.code,f);
     const codes=[...vus.values()],nom=f=>`E${f.code}${f.a?" "+f.a.e:""}`;
@@ -144,7 +144,7 @@ function criteres(p){
     c.additifs={points:libre,lignes:l,note:codes.length?"":"Aucun additif déclaré"};
   }
   const nova=+p.nova_group;
-  if(nova===4||nova>=1&&nova<4&&lisible(p)){const pt=[20,16,10,0][nova-1];
+  if(nova>=1&&nova<=4){const pt=[20,16,10,0][nova-1];
     if(nova===4&&lecithineSeule(p))c.transformation={points:10,lignes:[{nom:"Ultra-transformé par la lécithine seule",perte:10,raison:"Groupe Nova 4 sur 4, mais cet émulsifiant (E322) est le seul indice. L'EFSA ne lui trouve pas de risque : perte réduite de moitié."}],note:""};
     else c.transformation={points:pt,lignes:pt<20?[{nom:["","Ingrédient culinaire","Aliment transformé","Aliment ultra-transformé"][nova-1],perte:20-pt,raison:`Groupe Nova ${nova} sur 4`}]:[],note:pt===20?"Peu ou pas transformé":""}}
   const bio=(p.labels_tags||[]).includes("en:organic");
@@ -171,7 +171,7 @@ function noter(p,reg={},strict=false){
   // Fourchette : critères inconnus à zéro point, puis au maximum.
   const partielle=Object.keys(POIDS).filter(k=>!c[k]&&mult(k)>0),x=partielle.reduce((t,k)=>t+POIDS[k]*mult(k),0),bas=100*cles.reduce((t,k)=>t+c[k].points*mult(k),0)/(s+x);
   const plage=[bas,bas+100*x/(s+x)].map(n=>Math.round(Math.min(n,max)));
-  return{note:Math.round(brut),estime:nutriscoreDe(p).estime,blocs,plafond,max,eleve,partielle,plage};
+  return{note:Math.round(brut),estime:[...nutriscoreDe(p).estime,...(lisible(p)?[]:["ingrédients : liste mal reconnue par la base, souvent dans une autre langue. Des additifs ont pu être oubliés et la vraie note peut être plus basse"])],blocs,plafond,max,eleve,partielle,plage};
 }
 function controler(p,maintenant=Date.now()){
   const n=p.nutriments||{},v=k=>typeof n[k+"_100g"]==="number"?n[k+"_100g"]:null,r=[];

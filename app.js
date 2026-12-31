@@ -151,7 +151,7 @@ function afficher(){
   // Le choix commande le cadran et le détail ; les deux notes restent toujours visibles.
   const onglet=(k,t,x)=>el("button",{"aria-pressed":String(detail===k),onclick:()=>{detail=k;courant.t0=performance.now();afficher()}},t,el("b",{},(approx(x)?"≈":"")+x.note));
   // Un critère inconnu est laissé de côté : on donne la fourchette possible.
-  const manques=[...base.estime,...r.partielle.map(k=>`${NOMS[k].toLowerCase()} : ${!lisible(p)?"liste d'ingrédients mal reconnue par la base (souvent une autre langue)":k==="additifs"?"liste d'ingrédients absente":"degré de transformation inconnu"}, donc non compté`)];
+  const manques=[...base.estime,...r.partielle.map(k=>`${NOMS[k].toLowerCase()} : ${k==="additifs"?"liste d'ingrédients absente":"degré de transformation inconnu"}, donc non compté`)];
   const tete=el("div",{class:"fiche tete p-"+(r.partielle.length?0:palier(r.note))},identite,cadran(r,courant.t0),
     el("div",{class:"onglets"},onglet("mien","Ma note",mien),onglet("base","Note de base",base)),
     el("p",{class:"seconde"},detail==="base"?"La même pour tout le monde":"Calculée avec tes réglages"),
