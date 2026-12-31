@@ -21,7 +21,7 @@ with sync_playwright() as p:
     for d in("openfoodfacts.org","economie.gouv.fr"):pg.route(re.compile(d.replace(".","\\.")),h)
     
     for i in(1,2):
-        pg.goto(B+"#produit-"+ck(i));pg.wait_for_timeout(1500);t=pg.inner_text("#resultat")
+        pg.goto(B+"#produit-"+ck(i));pg.wait_for_timeout(1500);pg.evaluate("document.querySelectorAll('.tete details').forEach(d=>d.open=true)");t=pg.inner_text("#resultat")
         assert "Valeurs connues" in t and "sucres 60 g" in t,t
         assert "Le même, mieux renseigné ?" in t and "Tagada originale" in t,t
         assert ("Pas de note" in t)==(i==1)

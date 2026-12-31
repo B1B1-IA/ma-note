@@ -63,7 +63,7 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 
 **Données manquantes**
 
-- Note affichée si 2 valeurs nutritionnelles sur 7 au plus sont absentes. Les manques sont nommés et la note porte « ≈ ».
+- Note affichée si 2 valeurs nutritionnelles sur 7 au plus sont absentes. Les manques sont nommés et la note porte « ≈ ». Si des critères manquent et que la vraie note peut varier, la fiche montre la fourchette (« Entre 17 et 62 »), sans aiguille.
 - Au-delà, pas de note : les valeurs connues sont affichées et des fiches proches sont proposées.
 - Une boisson en poudre est notée une fois préparée : une portion dans 10 cl d'eau.
 - Pas de note pour les poudres de protéines : le Nutri-Score les exclut.
@@ -73,6 +73,11 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 - Cherchées dans 5 rayons, du plus précis au plus large, d'abord parmi les Nutri-Score A à C, puis D en dernier recours.
 - Fiches en français d'abord. Les codes australiens et néo-zélandais (93 et 94) passent après : la base les dit parfois vendus en France.
 - Un jus de citron ne remplace jamais un autre jus.
+
+## Fiche produit
+
+- Note sous 60 : les alternatives viennent juste après la note, puis « Comparer » en contour. À partir de 60, « Comparer » reste le bouton principal.
+- « Ma note » et « Note de base » ne s'affichent toutes les deux que si elles sont différentes.
 
 ## Comparaison de deux produits (version 2)
 
@@ -117,16 +122,18 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 - 31/12/2026 : logique de la comparaison validée, avec la règle des notes provisoires.
 - 31/12/2026 : le deuxième produit comparé entre dans l'historique. Les comparaisons elles-mêmes ne sont pas gardées.
 - 31/12/2026 : comparaison mise en ligne. L'auteur confirme qu'elle fonctionne dans l'appli sur son iPhone.
+- 31/12/2026 : fiche produit plus claire, maquette validée : fourchette sans aiguille pour une note provisoire, alternatives avant « Comparer », double note seulement si elle diffère. Codée sur la branche `fiche-plus-claire`, pas encore en ligne.
 
 **Points ouverts**
 
 - Confirmer sur un vrai iPhone que la caméra ne demande qu'une autorisation par ouverture.
 - Faire essayer l'appli à un proche, sans explication.
+- Fiche produit, relevés à l'avis d'interface et pas encore traités : ouvrir sans réseau un produit déjà scanné, pouvoir annuler « Ce n'est pas mon produit », menu du bas illisible avec un texte à 200 %, replier « Confiance dans les données » quand tout va bien.
 - Affichage d'une vraie alerte de rappel : testé seulement avec de fausses données.
 
 
 **Idées pour la version 2** : allergènes, cosmétiques (barème séparé), App Store, disponibilité par magasin, profils multiples, statistiques.
 
-**Prochaine action :** faire essayer l'appli à un proche, puis choisir la fonction suivante.
+**Prochaine action :** valider la fiche produit et la mettre en ligne, puis faire essayer l'appli à un proche, puis choisir la fonction suivante.
 
 **À retenir pour la suite :** essayer sur un vrai iPhone dès le premier échantillon, et noter de vrais produits le plus tôt possible.

@@ -65,6 +65,13 @@ div.vignette{background:var(--fond)}
 .estime p{margin:6px 0 0}
 .estime ul{margin:4px 0 0;padding-left:18px}
 
+/* Note provisoire : la fourchette prend la place de l'aiguille */
+.plage{display:block;margin-top:-46px;font:750 2.5rem/1.05 var(--titre);letter-spacing:-.03em;color:var(--encre);font-variant-numeric:tabular-nums}
+.manque{text-align:center;text-wrap:balance;margin:8px 0 0}
+.tete .critere{border:0;margin-top:8px}
+.tete .critere summary{font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.tete .critere ul{margin:0 0 8px;padding-left:18px}
+
 /* Détail des points */
 .onglets,.choix{display:flex;gap:4px;background:var(--fond);border-radius:14px;padding:4px}
 .onglets{margin:18px 0 0;background:#fffc}
@@ -88,6 +95,7 @@ div.vignette{background:var(--fond)}
 .ticket .moins{color:var(--perte)}.ticket .zero{color:var(--doux)}
 .ticket small{display:block;color:var(--doux);font-size:.88rem;font-weight:400}
 .total{display:flex;justify-content:space-between;gap:12px;margin:14px 0 0;font:700 1.2rem var(--titre)}
+.total span:last-child{white-space:nowrap}
 .total .moins{color:var(--perte)}
 .trois th{text-align:right;font-size:.88rem;padding:6px 0}
 .trois th:first-child{text-align:left}
@@ -148,6 +156,7 @@ nav a[aria-current] svg{background:var(--etiquette)}
 /* Comparaison */
 .large{display:block;width:100%;text-align:center}
 a.bouton.large{margin-top:16px}
+a.bouton.clair.entre{margin:0 0 12px}
 a.bouton.clair{background:#fff;color:var(--encre);border:1px solid #8592a6;margin-top:8px}
 .duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .cote{background:#fff;border:2px solid transparent;border-radius:16px;padding:12px 8px;text-align:center;display:flex;flex-direction:column;align-items:center}

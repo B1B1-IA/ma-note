@@ -8,14 +8,17 @@ function el(t,a={},...e){const n=document.createElement(t);for(const[k,v]of Obje
 const palier=n=>n>=80?4:n>=60?3:n>=40?2:1,VERDICTS=["","À limiter","Moyen","Bon","Très bon"];
 function svg(t,a={},...e){const n=document.createElementNS("http://www.w3.org/2000/svg",t);for(const[k,v]of Object.entries(a))n.setAttribute(k,v);n.append(...e);return n}
 const approx=r=>r.estime.length+r.partielle.length>0;
+// Note provisoire dont la vraie valeur peut varier : on montre la fourchette, pas un chiffre qui paraîtrait sûr.
+const floue=r=>r.partielle.length>0&&r.plage[0]<r.plage[1];
 function cadran(r,t0){
+  const[bas,haut]=r?floue(r)?r.plage:[0,r.note]:[1,0];
   const pos=(v,d)=>{const a=Math.PI*(1-v/100);return[150+d*Math.cos(a),150-d*Math.sin(a)].map(x=>x.toFixed(1))},s=svg("svg",{viewBox:"0 0 300 158","aria-hidden":"true"});
-  for(let v=0;v<=100;v+=2.5){const[x1,y1]=pos(v,v%20?122:114),[x2,y2]=pos(v,132);s.append(svg("line",{x1,y1,x2,y2,class:"g"+(r&&v<=r.note?" plein":"")}))}
+  for(let v=0;v<=100;v+=2.5){const[x1,y1]=pos(v,v%20?122:114),[x2,y2]=pos(v,132);s.append(svg("line",{x1,y1,x2,y2,class:"g"+(v>=bas&&v<=haut?" plein":"")}))}
   for(const v of[0,20,40,60,80,100]){const[x,y]=pos(v,99);s.append(svg("text",{x,y:+y+4},v))}
-  if(r){const g=svg("path",{d:"M146 150L149 66h2L154 150zM140 150a10 10 0 1 1 20 0a10 10 0 1 1-20 0",class:"aiguille"});g.style.transform=`rotate(${r.note*1.8-90}deg)`;
+  if(r&&!floue(r)){const g=svg("path",{d:"M146 150L149 66h2L154 150zM140 150a10 10 0 1 1 20 0a10 10 0 1 1-20 0",class:"aiguille"});g.style.transform=`rotate(${r.note*1.8-90}deg)`;
     // Délai négatif : l'aiguille ne repart pas de zéro quand la fiche se met à jour.
     g.style.animationDelay=`${t0-performance.now()}ms`;s.append(g)}
-  return el("div",{class:"cadran"},s,r?el("div",{class:"lecture"},el("b",{},(approx(r)?"≈":"")+r.note),el("small",{},"/100"),el("span",{class:"verdict"},r.partielle.length?"Provisoire":VERDICTS[palier(r.note)])):el("p",{class:"doux"},"Calcul de la note…"));
+  return el("div",{class:"cadran"},s,r&&floue(r)?el("div",{class:"lecture"},el("span",{class:"plage"},`Entre ${bas}`,el("br"),`et ${haut}`),el("span",{class:"verdict"},"Note provisoire")):r?el("div",{class:"lecture"},el("b",{},(approx(r)?"≈":"")+r.note),el("small",{},"/100"),el("span",{class:"verdict"},r.partielle.length?"Provisoire":VERDICTS[palier(r.note)])):el("p",{class:"doux"},"Calcul de la note…"));
 }
 const jauge=(x,max)=>{const f=max?Math.max(0,Math.min(1,x/max)):0;return svg("svg",{class:"jauge p-"+palier(f*100),"aria-hidden":"true"},svg("rect",{width:Math.max(3,f*100)+"%",height:"100%"}))};
 const croix=()=>svg("svg",{class:"trait",width:20,height:20,viewBox:"0 0 24 24","aria-hidden":"true"},svg("path",{d:"M6 6l12 12M18 6L6 18"}));
@@ -174,7 +177,7 @@ function afficher(){
   const{p}=courant,base=noter(p),mien=noter(p,reg,strict),z=$("#resultat"),ctl=controler(p);
   const identite=el("div",{class:"identite"},image(p.image_front_url||p.image_front_small_url,miroirDe(p),"photo","Photo du produit : "+nomDe(p),courant.photos),el("div",{},el("h2",{class:"nom"},nomDe(p)),el("p",{class:"doux"},[texte(p.brands),texte(p.quantity)].filter(Boolean).join(", ")),el("p",{class:"doux"},"Code "+p.code)));
   identite.lastChild.append(el("button",{class:"discret faux",onclick:()=>{histo=histo.filter(h=>h.code!==p.code);ecrireMem("historique",histo);annonce="Produit retiré de ton historique. Scanne de nouveau, ou compare les chiffres avec ceux de l'emballage.";naviguer("#scanner")}},"Ce n'est pas mon produit"));
-  const cmp=comparer(p),rap=courant.rappels,recents=rappelsRecents(courant),versDuel=el("a",{class:"bouton large",href:"#comparer-"+p.code},"Comparer avec un autre produit");
+  const cmp=comparer(p),rap=courant.rappels,recents=rappelsRecents(courant),versDuel=(c="")=>el("a",{class:"bouton large"+c,href:"#comparer-"+p.code},"Comparer avec un autre produit");
   if(!rap)chercherRappels(courant);
   const alerte=alerteRappel(courant,"Ce code-barres a fait l'objet d'un rappel");
   const pied=el("div",{class:"fiche"},el("h2",{},`Confiance dans les données : ${ctl.niveau}`),el("ul",{class:"controle"},...ctl.points.map(x=>el("li",{class:x.ok?"ok":"non"},x.texte)),
@@ -182,24 +185,29 @@ function afficher(){
     cmp.length?el("div",{},el("h3",{},"Comparé à la moyenne officielle"),el("p",{class:"doux"},`« ${p.ref.nom} », table Ciqual 2025 de l'Anses, pour 100 g.`),el("table",{class:"ticket trois"},el("thead",{},el("tr",{},el("th",{},"Nutriment"),el("th",{},"Produit"),el("th",{},"Moyenne"))),el("tbody",{},...cmp.map(l=>el("tr",{},el("td",{},l.nom),el("td",{},nb(l.produit)+" g"),el("td",{},nb(l.moyenne)+" g")))))):null,
     el("div",{class:"actions"},el("a",{class:"discret",href:`https://fr.openfoodfacts.org/produit/${p.code}`,rel:"noopener"},"Fiche Open Food Facts")));
   if(!base){const nova=+p.nova_group,add=(p.additives_tags||[]).map(codeAdditif).filter(Boolean);
-    z.replaceChildren(...[alerte,el("div",{class:"fiche"},identite,el("h2",{},"Pas de note pour ce produit"),el("p",{},nutriscoreDe(p).raison),connues(p).length?el("p",{},`Valeurs connues pour 100 g : ${connues(p).join(", ")}.`):null,nova?el("p",{},`Transformation : groupe Nova ${nova} sur 4.`):null,add.length?el("p",{},`Additifs déclarés : ${[...new Set(add)].map(x=>"E"+x).join(", ")}.`):null,versDuel),/^Il manque/.test(nutriscoreDe(p).raison)?carteSemblables(courant):null,pied].filter(Boolean));return}
+    z.replaceChildren(...[alerte,el("div",{class:"fiche"},identite,el("h2",{},"Pas de note pour ce produit"),el("p",{},nutriscoreDe(p).raison),connues(p).length?el("p",{},`Valeurs connues pour 100 g : ${connues(p).join(", ")}.`):null,nova?el("p",{},`Transformation : groupe Nova ${nova} sur 4.`):null,add.length?el("p",{},`Additifs déclarés : ${[...new Set(add)].map(x=>"E"+x).join(", ")}.`):null,versDuel()),/^Il manque/.test(nutriscoreDe(p).raison)?carteSemblables(courant):null,pied].filter(Boolean));return}
   const r=detail==="base"?base:mien,corps=r.blocs.map(b=>el("details",{class:"critere",...(ouverts.has(b.cle)?{open:""}:{}),ontoggle:e=>e.target.open?ouverts.add(b.cle):ouverts.delete(b.cle)},
     el("summary",{},el("span",{class:"haut"},el("span",{},NOMS[b.cle]),el("span",{},`${nb(b.points)} / ${nb(b.max)}`)),jauge(b.points,b.max)),
     b.note?el("p",{class:"doux"},b.note):null,
     b.lignes.length?el("table",{class:"ticket"},el("tbody",{},...b.lignes.map(l=>el("tr",{},el("td",{},l.niveau?el("span",{class:"niveau p-"+NIVEAUX[l.niveau].palier},NIVEAUX[l.niveau].nom):null,l.nom,l.raison?el("small",{},l.raison):null),el("td",{class:l.perte?"moins":"zero"},l.perte?`−${nb(l.perte)}`:"0"))))):null));
   if(r.plafond)corps.push(el("p",{class:"total"},el("span",{},`${r.limite} : note limitée à ${r.max}`),el("span",{class:"moins"},`−${nb(r.plafond)}`)));
-  corps.push(el("p",{class:"total"},el("span",{},"Note, arrondie"),el("span",{},`${r.note} / 100`)));
+  corps.push(el("p",{class:"total"},el("span",{},floue(r)?"Avec les données connues":"Note, arrondie"),el("span",{},`${floue(r)?"≈":""}${r.note} / 100`)));
   // Le choix commande le cadran et le détail ; les deux notes restent toujours visibles.
-  const onglet=(k,t,x)=>el("button",{"aria-pressed":String(detail===k),onclick:()=>{detail=k;courant.t0=performance.now();afficher()}},t,el("b",{},(approx(x)?"≈":"")+x.note));
+  const onglet=(k,t,x)=>el("button",{"aria-pressed":String(detail===k),onclick:()=>{detail=k;courant.t0=performance.now();afficher()}},t,el("b",{},floue(x)?x.plage.join(" à "):(approx(x)?"≈":"")+x.note));
   // Un critère inconnu est laissé de côté : on donne la fourchette possible.
   const manques=[...base.estime,...r.partielle.map(k=>`${NOMS[k].toLowerCase()} : ${k==="additifs"?"liste d'ingrédients absente":"degré de transformation inconnu"}, donc non compté`)];
+  const deuxNotes=mien.note!==base.note||floue(mien)&&mien.plage.join()!==base.plage.join(),faible=mien.note<60,liste=()=>el("ul",{},...manques.map(x=>el("li",{},x[0].toUpperCase()+x.slice(1)+"."))),valeurs=()=>el("p",{},`Valeurs connues pour 100 g : ${connues(p).join(", ")}.`);
   const tete=el("div",{class:"fiche tete p-"+(r.partielle.length?0:palier(r.note))},identite,cadran(r,courant.t0),
-    el("div",{class:"onglets"},onglet("mien","Ma note",mien),onglet("base","Note de base",base)),
-    el("p",{class:"seconde"},detail==="base"?"La même pour tout le monde":"Calculée avec tes réglages"),
-    manques.length?el("div",{class:"estime"},el("b",{},"Note estimée : il manque des données sur la fiche"),el("ul",{},...manques.map(x=>el("li",{},x[0].toUpperCase()+x.slice(1)+"."))),r.partielle.length?el("p",{},`Selon ces critères, la vraie note serait entre ${r.plage[0]} et ${r.plage[1]}.`):null,el("p",{},`Valeurs connues pour 100 g : ${connues(p).join(", ")}.`)):null,versDuel);
-  const ticket=el("div",{class:"fiche"},el("h2",{},"Où partent les points"),el("p",{class:"doux"},detail==="base"?"Détail de la note de base":"Détail de « Ma note »"),...corps);
+    floue(r)?el("p",{class:"manque"},`Il manque ${enumerer(r.partielle.map(k=>k==="additifs"?"la liste d'ingrédients":"le degré de transformation"))}.`):null,
+    floue(r)?el("details",{class:"critere",...(ouverts.has("manques")?{open:""}:{}),ontoggle:e=>e.target.open?ouverts.add("manques"):ouverts.delete("manques")},el("summary",{},"Voir ce qui manque"),liste(),el("p",{},`Avec les seules données connues, la note serait ≈${r.note}.`),valeurs())
+      :manques.length?el("div",{class:"estime"},el("b",{},"Note estimée : il manque des données sur la fiche"),liste(),valeurs()):null,
+    // Deux notes égales : une seule suffit.
+    deuxNotes?el("div",{class:"onglets"},onglet("mien","Ma note",mien),onglet("base","Note de base",base)):null,
+    deuxNotes?el("p",{class:"seconde"},detail==="base"?"La même pour tout le monde":"Calculée avec tes réglages"):null,
+    faible?null:versDuel());
+  const ticket=el("div",{class:"fiche"},el("h2",{},"Où partent les points"),deuxNotes?el("p",{class:"doux"},detail==="base"?"Détail de la note de base":"Détail de « Ma note »"):null,...corps);
   let alt=null;
-  if(mien.note<60){
+  if(faible){
     alt=el("div",{class:"fiche"},el("h2",{},"Mieux notés dans le même rayon"));
     if(courant.pool){const a=choisir(p,courant.pool,reg,strict);
       alt.append(a.length?el("ul",{class:"liste"},...a.map(({q,r})=>el("li",{},lien(q,r.note,undefined,courant.photos)))):el("p",{},"Aucun produit mieux noté trouvé dans ce rayon."));
@@ -208,7 +216,7 @@ function afficher(){
     }else if(courant.erreur)alt.append(el("p",{},courant.erreur),el("button",{onclick:()=>{chercherAlternatives(courant);afficher()}},"Relancer la recherche"));
     else{alt.append(el("p",{},"Recherche des alternatives…"));chercherAlternatives(courant)}
   }
-  z.replaceChildren(...[alerte,tete,mien.partielle.length>1?carteSemblables(courant):null,alt,ticket,pied].filter(Boolean));
+  z.replaceChildren(...[alerte,tete,mien.partielle.length>1?carteSemblables(courant):null,alt,faible?versDuel(" clair entre"):null,ticket,pied].filter(Boolean));
 }
 function lien(q,note,sous,garde){const img=q.image_front_small_url||q.image;connus.set(String(q.code),{nom:q.nom||nomDe(q),image:img,miroir:miroirDe(q)});return el("a",{href:cible(q.code)},image(img,miroirDe(q),"vignette","",garde),note!=null?el("span",{class:"mini p-"+(/\d/.test(note)&&!q.partiel?palier(+String(note).replace("≈","")):0)},String(note)):null,el("span",{},q.nom||nomDe(q),el("br"),el("span",{class:"doux"},sous??[texte(q.brands),texte(q.quantity)].filter(Boolean).join(", "))))}
 
