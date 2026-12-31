@@ -232,7 +232,7 @@ function controler(p,maintenant=Date.now()){
   else if(typeof ns?.score==="number"&&ns.data?.components?.negative?.length&&ns.preparation!=="prepared"){const x=valeursDe(p);
     if(Object.keys(VALEURS).every(k=>x[k]!==null)){const s=calculerNutriscore(x,ns.data);r.push({ok:s.grade===ns.grade,texte:s.grade===ns.grade?"Nutri-Score recalculé par l'application : même lettre":`Nutri-Score recalculé par l'application : ${s.grade.toUpperCase()} au lieu de ${String(ns.grade).toUpperCase()}`})}}
   const ec=comparer(p).filter(l=>l.ecart).map(l=>l.nom.toLowerCase());
-  if(p.ref)r.push({ok:!ec.length,texte:ec.length?`Loin de la moyenne officielle Ciqual pour : ${ec.join(", ")}. À vérifier sur l'emballage`:"Valeurs proches de la moyenne officielle Ciqual"});
+  if(comparer(p).length)r.push({ok:!ec.length,texte:ec.length?`Loin de la moyenne officielle Ciqual pour : ${ec.join(", ")}. À vérifier sur l'emballage`:"Valeurs proches de la moyenne officielle Ciqual"});
   if(p.last_modified_t){const vieux=maintenant/1000-p.last_modified_t>2*365*86400;r.push({ok:!vieux,texte:(vieux?"Fiche ancienne, modifiée le ":"Fiche modifiée le ")+new Date(p.last_modified_t*1000).toLocaleDateString("fr-FR")})}
   const ko=r.filter(x=>!x.ok).length;
   return{niveau:r.some(x=>x.grave)||ko>2?"faible":ko?"moyenne":"bonne",points:r};
@@ -254,9 +254,11 @@ function choisir(p,liste,reg,strict){
 // Autres fiches du même produit, mieux remplies : même marque (cherchée dans le nom si la fiche ne la donne pas) et au moins la moitié des mots du nom.
 const motsDe=t=>[...new Set(t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/['’-]s\b/g,"s").split(/[^a-z0-9]+/).filter(m=>m.length>2&&!/\d/.test(m)&&!/^(les|des|aux|une|pour|avec|sans|the)$/.test(m)))];
 function memeProduit(p,nom,marque,liste){
-  const n=motsDe(nom),m=motsDe(marque),vus=new Set([p.code]);
-  return liste.map(({q,nom:x,marque:y})=>{const w=motsDe(x+" "+y);return{q,r:noter(q),n:n.filter(k=>w.includes(k)).length,m:m.length?m.some(k=>w.includes(k)):motsDe(y).some(k=>n.includes(k))}})
-    .filter(x=>x.r&&!x.r.partielle.length&&!x.r.estime.length&&x.m&&x.n>=Math.max(1,n.length/2)&&!vus.has(x.q.code)&&vus.add(x.q.code)).sort((a,b)=>b.n-a.n).slice(0,3);
+  // Tous les mots d'une des marques doivent y être : « Ferme » seul ne suffit pas.
+  const n=motsDe(nom),m=marque.split(",").map(motsDe).filter(x=>x.length),vus=new Set([p.code]);
+  const l=liste.map(({q,nom:x,marque:y})=>{const w=motsDe(x+" "+y);return{q,r:noter(q),n:n.filter(k=>w.includes(k)).length,m:m.length?m.some(b=>b.every(k=>w.includes(k))):motsDe(y).some(k=>n.includes(k))}})
+    .filter(x=>x.r&&!x.r.partielle.length&&!x.r.estime.length&&x.n>=Math.max(1,n.length/2)&&!vus.has(x.q.code)&&vus.add(x.q.code)).sort((a,b)=>b.n-a.n);
+  const meme=l.filter(x=>x.m);return(meme.length?meme:l).slice(0,3);
 }
 // Valeurs lues sur la fiche, pour les montrer même quand la note est estimée ou impossible.
 const connues=p=>{const v=valeursDe(p),g=p.nutriments?.carbohydrates_100g;

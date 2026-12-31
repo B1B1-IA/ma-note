@@ -104,7 +104,7 @@ async function chercherSemblables(etat){
   catch{etat.semblables=[]}
   if(etat.semblables.length&&courant===etat&&location.hash==="#produit-"+p.code)afficher();
 }
-const carteSemblables=etat=>{chercherSemblables(etat);return etat.semblables?.length?el("div",{class:"fiche"},el("h2",{},"Le même, mieux renseigné ?"),el("p",{class:"doux"},"Cette fiche est trop incomplète. Compare le nom et la photo avant de te fier à l'une de celles-ci."),el("ul",{class:"liste"},...etat.semblables.map(({q,r})=>el("li",{},lien(q,r.note,undefined,etat.photos))))):null};
+const carteSemblables=etat=>{chercherSemblables(etat);return etat.semblables?.length?el("div",{class:"fiche"},...(etat.semblables[0].m?[el("h2",{},"Le même, mieux renseigné ?"),el("p",{class:"doux"},"Cette fiche est trop incomplète. Compare le nom et la photo avant de te fier à l'une de celles-ci.")]:[el("h2",{},"Produits proches, d'autres marques"),el("p",{class:"doux"},"Cette fiche est trop incomplète, et je n'ai pas trouvé mieux pour cette marque. Ces notes donnent seulement une idée.")]),el("ul",{class:"liste"},...etat.semblables.map(({q,r})=>el("li",{},lien(q,r.note,undefined,etat.photos))))):null};
 
 /* ---- Sources officielles croisées ---- */
 let ciqual;
