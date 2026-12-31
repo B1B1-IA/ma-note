@@ -143,7 +143,7 @@ Barème séparé dans `cosmetique.js`, sans réglage personnel. 100 points = 60 
 
 ## Journal
 
-**Étape en cours :** cosmétiques, logique codée sur la branche `cosmetiques`, pas encore en ligne. Déjà en ligne : version 2, comparaison de deux produits, fiche produit plus claire, design général et style inspiré d'Apple en ligne depuis le 31/12/2026.
+**Étape en cours :** version 2, cosmétiques, comparaison de deux produits, fiche produit plus claire, design général et style inspiré d'Apple en ligne depuis le 31/12/2026.
 
 **Décisions validées**
 
@@ -158,7 +158,7 @@ Barème séparé dans `cosmetique.js`, sans réglage personnel. 100 points = 60 
 - 31/12/2026 : fiche produit plus claire, maquette validée : fourchette sans aiguille pour une note provisoire, alternatives avant « Comparer », double note seulement si elle diffère. Mise en ligne et vérifiée sur le site avec quatre vrais produits, pas encore sur un vrai iPhone.
 - 31/12/2026 : design général revu : historique par jour, retrait annulable, fourchette partout, textes longs repliés, noms et marques nettoyés, menu lisible avec un texte à 200 %. Mis en ligne et vérifié sur le site avec trois vrais produits, pas encore sur un vrai iPhone.
 - 31/12/2026 : à la demande de l'auteur, style inspiré d'Apple. La police Bricolage est retirée. Mis en ligne et vérifié sur le site avec de vrais produits, pas encore sur un vrai iPhone.
-- 31/12/2026 : cosmétiques : barème, puis maquette validés (voir « Cosmétiques »). Calcul et écrans codés et testés sur une branche, essayés avec de vraies fiches dans un navigateur d'ordinateur, pas sur un iPhone. Sur 400 vraies fiches : 375 notées, dont 300 à 75 ou plus et 17 sous 50 ; 76 en fourchette et 34 estimées.
+- 31/12/2026 : cosmétiques : barème, puis maquette validés (voir « Cosmétiques »). Calcul et écrans codés et testés sur une branche, essayés avec de vraies fiches dans un navigateur d'ordinateur, pas sur un iPhone. Sur 400 vraies fiches : 375 notées, dont 300 à 75 ou plus et 17 sous 50 ; 76 en fourchette et 34 estimées. Mise en ligne validée par l'auteur le 31/12/2026.
 
 **Points ouverts**
 
@@ -170,6 +170,6 @@ Barème séparé dans `cosmetique.js`, sans réglage personnel. 100 points = 60 
 
 **Idées pour la version 2** : allergènes, App Store, disponibilité par magasin, profils multiples, statistiques.
 
-**Prochaine action :** décider de la mise en ligne des cosmétiques, essayer l'appli sur l'iPhone, la faire essayer à un proche, puis choisir la fonction suivante.
+**Prochaine action :** essayer les cosmétiques et l'appli sur l'iPhone, la faire essayer à un proche, puis choisir la fonction suivante.
 
 **À retenir pour la suite :** essayer sur un vrai iPhone dès le premier échantillon, et noter de vrais produits le plus tôt possible.
