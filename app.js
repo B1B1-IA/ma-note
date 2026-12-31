@@ -53,7 +53,7 @@ async function moteurRecherche(q,options){
   return r.hits;
 }
 // Le moteur de recherche range les mêmes données sous d'autres noms que la fiche produit.
-const convertir=(q,p)=>({...q,code:String(q.code),product_name:nomDe(q)==="Produit sans nom"?"":nomDe(q),brands:texte(q.brands),ingredients_text:texte(q.ingredients_text),additives_tags:q.additives_tags||q.additives||[],labels_tags:q.labels_tags||q.labels||[],
+const convertir=(q,p)=>({...q,code:String(q.code),product_name:nomDe(q)==="Produit sans nom"?"":nomDe(q),brands:texte(q.brands),ingredients_text:texte(q.ingredients_text),additives_tags:q.additives_tags||q.additives||[],labels_tags:q.labels_tags||q.labels||[],categories_tags:q.categories_tags||q.categories||[],
   nutriscore:q.nutriscore||{"2023":{score:q.nutriscore_score,grade:q.nutriscore_grade,data:{...p.nutriscore?.["2023"]?.data,...q.nutriscore_data,components:{}}}}});
 // Les plus scannés d'abord, mais ceux dont le nom contient tous les mots passent devant.
 const simple=t=>t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
@@ -69,7 +69,7 @@ async function chercher(mots){
 }
 async function alternatives(p){
   let pool=[];
-  const champs="code,product_name,product_name_fr,brands,quantity,nutriscore_grade,nutriscore_score,nutriscore_data,nutriments,ingredients_n,unknown_ingredients_n,nova_group,additives,additives_tags,labels,labels_tags,ingredients_text,last_modified_t,image_front_small_url,lang,selected_images";
+  const champs="code,product_name,product_name_fr,brands,quantity,nutriscore_grade,nutriscore_score,nutriscore_data,nutriments,ingredients_n,unknown_ingredients_n,nova_group,additives,additives_tags,labels,labels_tags,categories,categories_tags,ingredients_text,last_modified_t,image_front_small_url,lang,selected_images";
   // shortcut: 3 rayons au plus par produit, base dédiée à prévoir pour le grand public.
   for(const c of(p.categories_tags||[]).slice(-3).reverse()){
     let l;
@@ -146,7 +146,7 @@ function afficher(){
     el("summary",{},el("span",{class:"haut"},el("span",{},NOMS[b.cle]),el("span",{},`${nb(b.points)} / ${nb(b.max)}`)),jauge(b.points,b.max)),
     b.note?el("p",{class:"doux"},b.note):null,
     b.lignes.length?el("table",{class:"ticket"},el("tbody",{},...b.lignes.map(l=>el("tr",{},el("td",{},l.niveau?el("span",{class:"niveau p-"+NIVEAUX[l.niveau].palier},NIVEAUX[l.niveau].nom):null,l.nom,l.raison?el("small",{},l.raison):null),el("td",{class:l.perte?"moins":"zero"},l.perte?`−${nb(l.perte)}`:"0"))))):null));
-  if(r.plafond)corps.push(el("p",{class:"total"},el("span",{},r.eleve?`Additif à risque élevé : note limitée à ${r.max}`:`Mode strict : note limitée à ${r.max}`),el("span",{class:"moins"},`−${nb(r.plafond)}`)));
+  if(r.plafond)corps.push(el("p",{class:"total"},el("span",{},`${r.limite} : note limitée à ${r.max}`),el("span",{class:"moins"},`−${nb(r.plafond)}`)));
   corps.push(el("p",{class:"total"},el("span",{},"Note, arrondie"),el("span",{},`${r.note} / 100`)));
   // Le choix commande le cadran et le détail ; les deux notes restent toujours visibles.
   const onglet=(k,t,x)=>el("button",{"aria-pressed":String(detail===k),onclick:()=>{detail=k;courant.t0=performance.now();afficher()}},t,el("b",{},(approx(x)?"≈":"")+x.note));

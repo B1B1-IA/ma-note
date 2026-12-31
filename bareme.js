@@ -144,9 +144,10 @@ function criteres(p){
     c.additifs={points:libre,lignes:l,note:codes.length?"":"Aucun additif déclaré"};
   }
   const nova=+p.nova_group;
-  if(nova>=1&&nova<=4){const pt=[20,16,10,0][nova-1];
+  if(nova>=1&&nova<=4){// Conserves et produits simples (Nova 3) bien notés par le Nutri-Score : perte réduite de moitié.
+    const simple=nova===3&&/^[ab]$/i.test(ns.grade||""),pt=simple?15:[20,16,10,0][nova-1];
     if(nova===4&&lecithineSeule(p))c.transformation={points:10,lignes:[{nom:"Ultra-transformé par la lécithine seule",perte:10,raison:"Groupe Nova 4 sur 4, mais cet émulsifiant (E322) est le seul indice. L'EFSA ne lui trouve pas de risque : perte réduite de moitié."}],note:""};
-    else c.transformation={points:pt,lignes:pt<20?[{nom:["","Ingrédient culinaire","Aliment transformé","Aliment ultra-transformé"][nova-1],perte:20-pt,raison:`Groupe Nova ${nova} sur 4`}]:[],note:pt===20?"Peu ou pas transformé":""}}
+    else c.transformation={points:pt,lignes:pt<20?[{nom:["","Ingrédient culinaire","Aliment transformé","Aliment ultra-transformé"][nova-1],perte:20-pt,raison:`Groupe Nova ${nova} sur 4`+(simple?`, mais Nutri-Score ${ns.grade.toUpperCase()} : perte réduite de moitié`:"")}]:[],note:pt===20?"Peu ou pas transformé":""}}
   const bio=(p.labels_tags||[]).includes("en:organic");
   c.bio={points:bio?5:0,lignes:bio?[]:[{nom:"Pas de label bio connu",perte:5,raison:""}],note:bio?"Label bio":""};
   return c;
@@ -165,13 +166,17 @@ function noter(p,reg={},strict=false){
   const s=cles.reduce((t,k)=>t+POIDS[k]*mult(k),0);
   const blocs=cles.map(k=>{const f=100*mult(k)/s;return{cle:k,max:POIDS[k]*f,points:c[k].points*f,note:c[k].note,lignes:c[k].lignes.map(l=>({...l,perte:l.perte*f}))}});
   // Un additif à risque élevé limite toute la note, sauf si le critère additifs est ignoré.
-  const eleve=c.additifs?.lignes.some(l=>l.niveau==="eleve")&&mult("additifs")>0,max=eleve?PLAFOND_ELEVE:strict&&+p.nova_group===4?59:100;
+  const eleve=c.additifs?.lignes.some(l=>l.niveau==="eleve")&&mult("additifs")>0,ns=nutriscoreDe(p);
+  // Une boisson ou un snack de Nutri-Score C, D ou E ne peut pas être « Bon ».
+  const type=ns.data.is_beverage==1?"Boisson":(p.categories_tags||[]).includes("en:snacks")?"Snack":"",borne=type&&/^[cde]$/i.test(ns.grade||"");
+  const max=eleve?PLAFOND_ELEVE:borne||strict&&+p.nova_group===4?59:100;
+  const limite=eleve?"Additif à risque élevé":borne?`${type} de Nutri-Score ${ns.grade.toUpperCase()}`:"Mode strict";
   let brut=blocs.reduce((t,b)=>t+b.points,0),plafond=0;
   if(brut>max){plafond=brut-max;brut=max}
   // Fourchette : critères inconnus à zéro point, puis au maximum.
   const partielle=Object.keys(POIDS).filter(k=>!c[k]&&mult(k)>0),x=partielle.reduce((t,k)=>t+POIDS[k]*mult(k),0),bas=100*cles.reduce((t,k)=>t+c[k].points*mult(k),0)/(s+x);
   const plage=[bas,bas+100*x/(s+x)].map(n=>Math.round(Math.min(n,max)));
-  return{note:Math.round(brut),estime:[...nutriscoreDe(p).estime,...(lisible(p)?[]:["ingrédients : liste mal reconnue par la base, souvent dans une autre langue. Des additifs ont pu être oubliés et la vraie note peut être plus basse"])],blocs,plafond,max,eleve,partielle,plage};
+  return{note:Math.round(brut),estime:[...ns.estime,...(lisible(p)?[]:["ingrédients : liste mal reconnue par la base, souvent dans une autre langue. Des additifs ont pu être oubliés et la vraie note peut être plus basse"])],blocs,plafond,max,limite,eleve,partielle,plage};
 }
 function controler(p,maintenant=Date.now()){
   const n=p.nutriments||{},v=k=>typeof n[k+"_100g"]==="number"?n[k+"_100g"]:null,r=[];
