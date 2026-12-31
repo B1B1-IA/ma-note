@@ -1,6 +1,6 @@
 # Ma note alimentaire
 
-Application web qui note les produits alimentaires sur 100, explique chaque point perdu et propose des alternatives.
+Application web qui note les aliments et les cosmétiques sur 100, explique chaque point perdu et propose des alternatives.
 
 ## Mise en ligne
 
@@ -23,6 +23,8 @@ Lire d'abord `PROJET.md` (décisions et barème), puis lancer `./tests/tout.sh` 
 
 
 - `bareme.js` : poids, points et groupes d'additifs.
+- `cosmetique.js` : barème des cosmétiques.
+- `allergenes.js` : parfums allergènes à étiqueter en Europe, produit par `outils/construire_allergenes.py` à partir de l'annexe III exportée de CosIng (Commission européenne).
 - `app.js` : scanner, recherche, historique et affichage.
 - `ciqual.json` : moyennes officielles Anses (Ciqual 2025).
 - `style.css` : apparence.
@@ -31,7 +33,7 @@ Lire d'abord `PROJET.md` (décisions et barème), puis lancer `./tests/tout.sh` 
 
 ## Sources
 
-Données Open Food Facts (licence ODbL) et photos (licence CC BY-SA), table Ciqual 2025 (Anses), rappels RappelConso (DGCCRF). Lecteur de codes-barres : voir `LICENCES.txt`. Application conçue avec l'aide d'une IA (Claude).
+Données Open Food Facts et Open Beauty Facts (licence ODbL) et photos (licence CC BY-SA), table Ciqual 2025 (Anses), rappels RappelConso (DGCCRF). Lecteur de codes-barres : voir `LICENCES.txt`. Application conçue avec l'aide d'une IA (Claude).
 
 ## Base des additifs
 

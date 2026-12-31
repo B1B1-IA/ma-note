@@ -272,6 +272,8 @@ function alleger(p){
 // Même photo sur le miroir officiel d'Open Food Facts chez Amazon : dossier du produit + numéro de la photo choisie, retrouvé par sa révision.
 function miroirDe(p){
   if(p.miroir)return p.miroir;
+  // Le miroir ne contient que les photos des aliments.
+  if(/openbeautyfacts/.test(p.image_front_small_url||p.image_front_url||""))return"";
   const m=/\/images\/products\/([\d/]+)\/front_\w+\.(\d+)\.\d+\.jpg$/.exec(p.image_front_small_url||p.image_front_url||"");if(!m)return"";
   const s=p.selected_images?.front,l=Array.isArray(s)?s:Object.entries(p.images||{}).filter(([k])=>/^front_/.test(k)).map(x=>x[1]),i=(l.find(x=>String(x?.rev)===m[2])||l[0])?.imgid;
   return/^\d+$/.test(i)?`https://openfoodfacts-images.s3.eu-west-3.amazonaws.com/data/${m[1]}/${i}.400.jpg`:"";
@@ -287,8 +289,8 @@ function rayonsCommuns(l){
 }
 // Comparaison de deux produits. 5 points d'écart ou moins : pas de gagnant (choix de l'auteur, car les fiches sont parfois incomplètes).
 const ECART_NET=5;
-function departager(a,b,reg={},strict=false){
-  const r=[a,b].map(p=>noter(p,reg,strict));if(!r[0]||!r[1])return{r,gagnant:-1,ecart:null};
+function departager(a,b,reg={},strict=false,note=noter){
+  const r=[a,b].map(p=>note(p,reg,strict));if(!r[0]||!r[1])return{r,gagnant:-1,ecart:null};
   // Note provisoire : on compare le pire cas de l'un au meilleur cas de l'autre.
   const[x,y]=r.map(n=>n.partielle.length?n.plage:[n.note,n.note]),d=[x[0]-y[1],y[0]-x[1]],gagnant=d.findIndex(e=>e>ECART_NET);
   return{r,gagnant,ecart:gagnant<0?Math.abs(r[0].note-r[1].note):d[gagnant]};

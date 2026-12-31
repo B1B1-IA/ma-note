@@ -97,6 +97,30 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 - Un produit rappelé depuis moins d'un an n'est jamais présenté comme le meilleur choix.
 - Un produit sans note se compare seulement sur ses valeurs pour 100 g.
 
+## Cosmétiques (version 2)
+
+Barème séparé dans `cosmetique.js`, sans réglage personnel. 100 points = 60 (ingrédients préoccupants) + 40 (allergies). Les points sont des choix de l'auteur, pas une règle scientifique.
+
+| Niveau | Perte | Base |
+|---|---|---|
+| Interdit en Europe | 60, note limitée à 24 | Annexe II du règlement 1223/2009 |
+| Très préoccupant | 40, puis 10 par ingrédient suivant, note limitée à 49 | Perturbateur hormonal reconnu par l'Europe (liste I), ou présent sur les listes II et III |
+| Préoccupant | 20 | Sur une seule des listes II ou III ; dioxyde de titane pour la bouche ou les lèvres |
+| À surveiller | 8 | Liste de 28 substances à examiner, Commission européenne, 2019 |
+| Très allergisant | 25 | Conservateurs et colorants à fort risque d'allergie |
+| Parfum et chaque allergène parfumé | 5, ou 3 si le produit se rince ; 30 au plus, ou 15 | Annexe III, seuil de 0,001 % |
+
+- Le fluor ne retire rien (recommandé par la Haute Autorité de santé contre les caries). L'acide salicylique retire 8 points, alors que le comité scientifique européen l'a jugé sûr en 2023 aux doses autorisées.
+- Rinçage inconnu : note en fourchette et question « Ce produit se rince-t-il ? ». La réponse est gardée dans l'historique.
+- Pas de note avec moins de 3 ingrédients, ni pour une lessive ou un complément alimentaire.
+- Liste mal découpée dans la base : les ingrédients sont cherchés dans tout le texte et la note porte « ≈ ».
+- Un aliment et un cosmétique ne se comparent pas.
+- L'appli reconnaît seule le type : Open Food Facts renvoie vers Open Beauty Facts. La recherche par nom demande « Aliments » ou « Cosmétiques ».
+
+**Limites connues :** environ un tiers des fiches françaises ont leurs ingrédients (68 des 100 plus scannées). L'emballage ne dit pas les quantités : la note signale des ingrédients, pas un danger prouvé. Les listes officielles changent : les relire une fois par an (dernière lecture : 31/12/2026).
+
+**Sources :** [règlement 1223/2009](https://eur-lex.europa.eu/eli/reg/2009/1223/2026-05-18/fra), CosIng, [listes de perturbateurs endocriniens](https://edlists.org/the-ed-lists), avis du comité scientifique européen (CSSC).
+
 ## Choix techniques, en mots simples
 
 | Choix | Raison | Limite connue |
@@ -119,7 +143,7 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 
 ## Journal
 
-**Étape en cours :** version 2, comparaison de deux produits, fiche produit plus claire, design général et style inspiré d'Apple en ligne depuis le 31/12/2026.
+**Étape en cours :** cosmétiques, logique codée sur la branche `cosmetiques`, pas encore en ligne. Déjà en ligne : version 2, comparaison de deux produits, fiche produit plus claire, design général et style inspiré d'Apple en ligne depuis le 31/12/2026.
 
 **Décisions validées**
 
@@ -134,6 +158,7 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 - 31/12/2026 : fiche produit plus claire, maquette validée : fourchette sans aiguille pour une note provisoire, alternatives avant « Comparer », double note seulement si elle diffère. Mise en ligne et vérifiée sur le site avec quatre vrais produits, pas encore sur un vrai iPhone.
 - 31/12/2026 : design général revu : historique par jour, retrait annulable, fourchette partout, textes longs repliés, noms et marques nettoyés, menu lisible avec un texte à 200 %. Mis en ligne et vérifié sur le site avec trois vrais produits, pas encore sur un vrai iPhone.
 - 31/12/2026 : à la demande de l'auteur, style inspiré d'Apple. La police Bricolage est retirée. Mis en ligne et vérifié sur le site avec de vrais produits, pas encore sur un vrai iPhone.
+- 31/12/2026 : cosmétiques : barème, puis maquette validés (voir « Cosmétiques »). Calcul et écrans codés et testés sur une branche, essayés avec de vraies fiches dans un navigateur d'ordinateur, pas sur un iPhone. Sur 400 vraies fiches : 375 notées, dont 300 à 75 ou plus et 17 sous 50 ; 76 en fourchette et 34 estimées.
 
 **Points ouverts**
 
@@ -143,8 +168,8 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 - Affichage d'une vraie alerte de rappel : testé seulement avec de fausses données.
 
 
-**Idées pour la version 2** : allergènes, cosmétiques (barème séparé), App Store, disponibilité par magasin, profils multiples, statistiques.
+**Idées pour la version 2** : allergènes, App Store, disponibilité par magasin, profils multiples, statistiques.
 
-**Prochaine action :** essayer l'appli sur l'iPhone, la faire essayer à un proche, puis choisir la fonction suivante.
+**Prochaine action :** décider de la mise en ligne des cosmétiques, essayer l'appli sur l'iPhone, la faire essayer à un proche, puis choisir la fonction suivante.
 
 **À retenir pour la suite :** essayer sur un vrai iPhone dès le premier échantillon, et noter de vrais produits le plus tôt possible.
