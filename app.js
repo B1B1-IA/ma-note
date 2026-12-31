@@ -161,8 +161,8 @@ async function ouvrir(code){
 }
 // Ce qui dépend du barème et des réglages, recalculé à chaque ouverture de l'historique.
 const resume=p=>{const r=noter(p,reg,strict);return{note:r?r.note:null,partiel:!!r?.partielle.length,estime:!!r&&approx(r),confiance:controler(p).niveau}};
-function enregistrer(){
-  const{p,temps,pool}=courant,r=resume(p);
+function enregistrer(etat=courant){
+  const{p,temps,pool}=etat,r=resume(p);
   noterHisto({...r,p:alleger(p),code:p.code,nom:nomDe(p),marque:texte(p.brands),image:photoSure(p.image_front_small_url),miroir:miroirDe(p),date:Date.now(),temps:temps??null,alt:r.note!==null&&r.note<60&&pool?choisir(p,pool,reg,strict).length:null});
 }
 async function chercherAlternatives(etat){
@@ -235,7 +235,7 @@ async function ouvrirDuel(a,b){
   try{
     const l=await Promise.all([charger(a),charger(b)]);if(n!==tour)return;
     if(l.includes(null)){afficherChoix(l[0]?a:b);return message(`Aucune fiche pour le code ${l[0]?b:a} dans Open Food Facts. Essaie un autre produit, ou cherche-le par son nom.`)}
-    duel=l;afficherDuel();
+    duel=l;afficherDuel();enregistrer(l[1]);
   }catch(e){if(n===tour)$("#duel").replaceChildren(el("div",{class:"fiche"},el("p",{},e.message),el("button",{class:"fort",onclick:()=>ouvrirDuel(a,b)},"Réessayer")))}
 }
 // Noms courts des colonnes : premier mot du nom, sinon la marque, sinon l'ordre.

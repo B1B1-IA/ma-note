@@ -105,7 +105,7 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 
 ## Journal
 
-**Étape en cours :** version 2, comparaison de deux produits. Interface et logique validées, sur la branche `comparer-deux-produits`. Rien n'est en ligne.
+**Étape en cours :** version 2, comparaison de deux produits. Interface, logique et données faites, sur la branche `comparer-deux-produits`. Rien n'est en ligne.
 
 **Décisions validées**
 
@@ -115,6 +115,7 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 - 31/12/2026 : première fonction de la version 2 : comparer deux produits, car les notes existent déjà et la question se pose en rayon. Maquette validée.
 - 31/12/2026 : pas de gagnant à 5 points d'écart ou moins, et comparaison selon « Ma note ».
 - 31/12/2026 : logique de la comparaison validée, avec la règle des notes provisoires.
+- 31/12/2026 : le deuxième produit comparé entre dans l'historique. Les comparaisons elles-mêmes ne sont pas gardées.
 
 **Points ouverts**
 
@@ -122,10 +123,10 @@ Mots affichés : très bon dès 80, bon dès 60, moyen dès 40, à limiter en de
 - Faire essayer l'appli à un proche, sans explication.
 - Affichage d'une vraie alerte de rappel : testé seulement avec de fausses données.
 
-- Comparaison : décider si le deuxième produit entre dans l'historique (étape données).
+- Comparaison : l'essayer sur un vrai iPhone après la mise en ligne, surtout le scan du deuxième produit.
 
 **Idées pour la version 2** : allergènes, cosmétiques (barème séparé), App Store, disponibilité par magasin, profils multiples, statistiques.
 
-**Prochaine action :** étape données de la comparaison.
+**Prochaine action :** mettre la comparaison en ligne, avec l'accord de l'auteur.
 
 **À retenir pour la suite :** essayer sur un vrai iPhone dès le premier échantillon, et noter de vrais produits le plus tôt possible.

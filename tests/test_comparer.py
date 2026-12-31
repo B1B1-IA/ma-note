@@ -41,6 +41,11 @@ with sync_playwright() as p:
         ev(f"window.CODE='{Z}'");pg.click("text=Scanner le deuxième produit");pg.wait_for_selector("#duel .bilan");pg.wait_for_timeout(300)
         n=ev("[noter(vus.get('%s').p).note,noter(vus.get('%s').p).note]"%(A,Z));assert titre()==f"Muesli aux fruits : {n[1]-n[0]} points de plus",titre()
         assert pg.locator(".cote.mieux").count()==1 and "Muesli" in pg.inner_text(".cote.mieux") and ev("N")==1 and not pg.is_visible("#avec")
+        # Le deuxième produit entre dans l'historique, avec sa note, et y reste après rechargement
+        assert ev("histo.map(h=>h.code)")==[Z,A] and ev("histo[0].note")==n[1],ev("histo.map(h=>[h.code,h.note])")
+        q=pg.context.new_page();q.goto(B+"#historique");q.wait_for_selector("#liste li");assert "Muesli aux fruits" in q.inner_text("#liste li >> nth=0") and str(n[1]) in q.inner_text("#liste li >> nth=0")
+        # Il se retire comme les autres
+        q.click("#liste li >> nth=0 >> .retirer");q.wait_for_timeout(200);q.reload();q.wait_for_selector("#liste li");assert q.locator("#liste li").count()==1;q.close()
         # Le détail affiché tombe sur la note, limite comprise
         assert "Note limitée" in D() and "Riche en sucres" in D()
         for i in(0,1):
@@ -65,7 +70,7 @@ with sync_playwright() as p:
         duel(PROV,E);assert titre()=="Impossible de les départager" and "Donnée absente" in D() and "Provisoire" in D()
         duel(A,PROV);assert re.match(r"Granola : au moins \d+ points de plus",titre()),titre()
         ev(f"naviguer('#comparer-{A}-{A}')");pg.wait_for_selector("#message:not([hidden])");assert "même produit" in pg.inner_text("#message") and "Avec quel produit" in D()
-        ev(f"naviguer('#comparer-{A}-{ABSENT}')");attendre(f"document.querySelector('#message').innerText.includes('{ABSENT}')");assert "Pétales" in pg.inner_text("#duel .fiche")
+        ev(f"naviguer('#comparer-{A}-{ABSENT}')");attendre(f"document.querySelector('#message').innerText.includes('{ABSENT}')");assert "Pétales" in pg.inner_text("#duel .fiche") and ABSENT not in ev("histo.map(h=>h.code)")
         ev(f"naviguer('#comparer-{A}-{PANNE}')");pg.wait_for_selector("text=Réessayer");st["panne"]=False;pg.click("text=Réessayer");pg.wait_for_selector("#duel .bilan")
         # Les réglages changent la comparaison
         ev(f"reg.bio=0;naviguer('#comparer-{Z}')");pg.wait_for_selector("text=Avec quel produit");duel(Z,E);assert titre()=="Même note";ev("reg.bio=1")
