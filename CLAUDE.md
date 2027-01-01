@@ -17,7 +17,7 @@ Lire `PROJET.md` en premier : but, barème, décisions et journal. Tenir son jou
 - Site sans outil de construction ni dépendance : HTML, CSS et JavaScript simples. Le garder ainsi.
 - `bareme.js` : toutes les règles de notation, sans affichage. `app.js` : écrans, caméra, réseau, historique.
 - `cosmetique.js` : barème des cosmétiques, séparé de celui des aliments, sans affichage.
-- `additifs.js`, `allergenes.js` et `ciqual.json` sont produits par les scripts de `outils/` : ne pas les modifier à la main.
+- `additifs.js`, `allergenes.js`, `ciqual.json` et `inci.json` sont produits par les scripts de `outils/` : ne pas les modifier à la main.
 - `lecteur.js` et `zxing_reader.wasm` sont une bibliothèque externe : ne pas y toucher.
 - Changer d'écran avec `naviguer("#...")`, jamais avec `location.hash` : sinon l'iPhone redemande la caméra.
 - Nouvelle adresse Internet appelée par l'appli : l'ajouter à la règle de sécurité (Content-Security-Policy) de `index.html`.

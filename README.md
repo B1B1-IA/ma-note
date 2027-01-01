@@ -24,6 +24,7 @@ Lire d'abord `PROJET.md` (décisions et barème), puis lancer `./tests/tout.sh` 
 
 - `bareme.js` : poids, points et groupes d'additifs.
 - `cosmetique.js` : barème des cosmétiques.
+- `inci.json` : nom et rôle des ingrédients cosmétiques, d'après CosIng (copie d'Open Beauty Facts, licence ODbL).
 - `allergenes.js` : parfums allergènes à étiqueter en Europe, produit par `outils/construire_allergenes.py` à partir de l'annexe III exportée de CosIng (Commission européenne).
 - `app.js` : scanner, recherche, historique et affichage.
 - `ciqual.json` : moyennes officielles Anses (Ciqual 2025).

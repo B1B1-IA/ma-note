@@ -139,9 +139,18 @@ const carteSemblables=etat=>{chercherSemblables(etat);return etat.semblables?.le
 let ciqual;
 const chargerCiqual=()=>ciqual??=fetch("ciqual.json").then(r=>r.ok?r.json():Promise.reject()).catch(()=>{ciqual=undefined;return null});
 async function referenceCiqual(p){
-  const t=await Promise.race([chargerCiqual(),new Promise(r=>setTimeout(r,2500,null))]);if(!t)return null;
+  const t=await attendre(chargerCiqual(),2500);if(!t)return null;
   for(const c of[...(p.categories_tags||[])].reverse()){const code=t.rayons[c.normalize("NFD").replace(/[\u0300-\u036f]/g,"")],a=t.aliments[code];if(a)return{nom:a[0],valeurs:a.slice(1)}}
   return null;
+}
+// Noms et rôles des ingrédients cosmétiques (base européenne CosIng), chargés au premier cosmétique.
+let inci,INCI=null;
+const chargerInci=()=>inci??=fetch("inci.json").then(r=>r.ok?r.json():Promise.reject()).then(j=>INCI=lireInci(j)).catch(()=>{inci=undefined;return null});
+// Beaucoup de fiches ont une photo de la liste, mais pas son texte : Open Beauty Facts sait la lire.
+async function lirePhotoIngredients(p){
+  const cles=Object.keys(p.images||{}).filter(k=>/^ingredients_[a-z]{2}$/.test(k)),cle=cles.includes("ingredients_fr")?"ingredients_fr":cles[0];if(!cle||!await chargerInci())return;
+  const r=await lire(`${BEAUTE}cgi/ingredients.pl?code=${p.code}&id=${cle}&process_image=1&ocr_engine=google_cloud_vision`),t=trouverListe(texte(r?.ingredients_text_from_image),INCI);
+  if(photoFiable(t))Object.assign(p,{ingredients_text:t.texte,liste_de:"photo"});
 }
 async function chercherRappels(etat){
   if(etat.rappels||etat.rappelsEnCours)return;etat.rappelsEnCours=true;
@@ -168,14 +177,23 @@ const image=(url,miroir,cls,alt,garde)=>{
   const essayer=()=>{clearTimeout(delai);const s=suite.shift();if(!s){const v=vide("Photo indisponible pour le moment");garde?.set(cle,v);i.replaceWith(v);return}
     const rate=()=>{if(s===u)panne=true;essayer()};i.onerror=rate;i.src=s;if(s===u&&suite.length)delai=setTimeout(rate,2500)};
   i.onload=()=>{clearTimeout(delai);i.classList.remove("attente")};essayer();garde?.set(cle,i);return i};
+const attendre=(x,ms)=>Promise.race([x,new Promise(r=>setTimeout(r,ms,null))]);
 // Fiche complète d'un produit, ou rien s'il est absent de la base.
 async function charger(code){
   if(vus.has(code))return vus.get(code);
-  const r=await lire(`${API}api/v2/product/${code}.json?product_type=all&fields=${CHAMPS}`),p=r?.product;if(!p||r.status===0)return null;
+  const r=await lire(`${API}api/v2/product/${code}.json?product_type=all&fields=${CHAMPS}`),avant=histo.find(h=>h.code===code)?.p,aMoi=avant?.liste_de==="toi",garder=p=>{const etat={p,pool:null,photos:new Map()};vus.set(code,etat);return etat};
+  let p=r?.product;if(!p||r.status===0){if(!aMoi)return null;await attendre(chargerInci(),2500);return garder({...avant,code})}
   // Open Food Facts renvoie tout seul vers la base sœur : cosmétiques, objets ou aliments pour animaux.
   if(p.product_type&&p.product_type!=="food"&&!estCosmetique(p))throw Object.assign(Error("Ce produit n'est ni un aliment ni un cosmétique : l'application ne sait pas le noter."),{fin:true});
-  p.code=code;if(estCosmetique(p)){const dit=histo.find(h=>h.code===code)?.p?.rince;if(typeof dit==="boolean")p.rince=dit}else{completer(p);p.ref=await referenceCiqual(p)}
-  const etat={p,pool:null,photos:new Map()};vus.set(code,etat);return etat;
+  p.code=code;if(!estCosmetique(p)){completer(p);p.ref=await referenceCiqual(p);return garder(p)}
+  if(typeof avant?.rince==="boolean")p.rince=avant.rince;
+  await attendre(chargerInci(),2500);
+  if(listeVide(p)){
+    // Ta liste passe avant la lecture de la photo.
+    if(aMoi)Object.assign(p,{ingredients_text:avant.ingredients_text,liste_de:"toi",doute:avant.doute});
+    else try{await attendre(lirePhotoIngredients(p),6000)}catch{}
+  }
+  return garder(p);
 }
 async function ouvrir(code){
   const n=++tour,t0=depart||performance.now();depart=0;detail="mien";message("");
@@ -184,7 +202,7 @@ async function ouvrir(code){
   $("#resultat").replaceChildren(k?el("div",{class:"fiche"},el("div",{class:"identite"},image(k.image,k.miroir,"photo",""),el("div",{},el("h2",{class:"nom"},k.nom))),cadran()):el("p",{},"Recherche du produit…"));
   try{
     const etat=await charger(code);if(n!==tour)return;
-    if(!etat){$("#resultat").replaceChildren(el("div",{class:"fiche"},el("h2",{},"Produit absent de la base"),el("p",{},`Aucune fiche pour le code ${code}. Vérifie les chiffres, ou ajoute le produit sur Open Food Facts (aliment) ou Open Beauty Facts (cosmétique) pour aider tout le monde.`),el("div",{class:"actions"},el("a",{class:"bouton",href:"#scanner"},"Scanner un autre produit"),el("a",{href:`https://fr.openfoodfacts.org/produit/${code}`,rel:"noopener"},"Voir sur Open Food Facts"))));return}
+    if(!etat){$("#resultat").replaceChildren(el("div",{class:"fiche"},el("h2",{},"Produit absent de la base"),el("p",{},`Aucune fiche pour le code ${code}. Vérifie les chiffres, ou ajoute le produit sur Open Food Facts (aliment) ou Open Beauty Facts (cosmétique) pour aider tout le monde.`),el("div",{class:"actions"},el("a",{class:"bouton",href:"#scanner"},"Scanner un autre produit"),el("a",{href:`https://fr.openfoodfacts.org/produit/${code}`,rel:"noopener"},"Voir sur Open Food Facts"))),formulaireListe({code,product_type:"beauty"},"Est-ce un cosmétique ?"));return}
     courant=etat;courant.t0=performance.now();afficher();courant.temps=(performance.now()-t0)/1000;enregistrer();
   }catch(e){if(n===tour)$("#resultat").replaceChildren(el("div",{class:"fiche"},el("p",{},e.message),e.fin?el("a",{class:"bouton",href:"#scanner"},"Scanner un autre produit"):el("button",{class:"fort",onclick:()=>ouvrir(code)},"Réessayer")))}
 }
@@ -223,12 +241,38 @@ function carteAlternatives(etat){
   else{alt.append(el("p",{},"Recherche des alternatives…"));chercherAlternatives(etat)}
   return alt;
 }
+// Produit absent ou sans ingrédients : on note à partir de la liste de l'emballage, lue par l'appareil photo de l'iPhone ou tapée.
+function formulaireListe(p,titre){
+  const nouveau=!courant,nom=el("input",{id:"nom-produit",type:"text",autocomplete:"off",maxlength:"80"}),liste=el("textarea",{id:"liste-ingredients",rows:"5",maxlength:"5000",autocomplete:"off",autocapitalize:"off",spellcheck:"false"}),erreur=el("p",{class:"non",role:"alert"});
+  if(p.liste_de==="toi")liste.value=p.ingredients_text;
+  const noter=async e=>{
+    e.preventDefault();erreur.textContent="";const ici=adresse;
+    if(!await chargerInci())return erreur.textContent="La base des ingrédients ne se charge pas. Vérifie ta connexion, puis réessaie.";
+    if(adresse!==ici)return;
+    const t=trouverListe(liste.value,INCI);
+    if(t.n<3||t.part<.5)return erreur.textContent="Je ne reconnais pas assez d'ingrédients dans ce texte. Vérifie qu'il s'agit bien de la liste qui suit le mot « Ingrédients » ou « Ingredients ».";
+    Object.assign(p,{ingredients_text:t.texte,liste_de:"toi",doute:t.part<.9});if(nouveau)p.product_name=nom.value.trim()||"Cosmétique sans nom";
+    courant=nouveau?{p,pool:null,photos:new Map()}:courant;vus.set(p.code,courant);Object.assign(courant,{pool:null,ouverts:undefined,form:null,t0:performance.now()});afficher();enregistrer();scrollTo(0,0);
+  };
+  return el("form",{class:"fiche liste-saisie",novalidate:"",onsubmit:noter},el("h2",{},titre),
+    el("p",{},"Ajoute sa liste d'ingrédients et je calcule sa note. Sur iPhone, touche le cadre deux fois, choisis « Scanner du texte », puis vise la liste sur l'emballage."),
+    ...(nouveau?[el("label",{for:"nom-produit"},"Nom du produit"),nom]:[]),el("label",{for:"liste-ingredients"},"Ingrédients"),liste,erreur,el("button",{class:"fort large"},"Calculer la note"),el("p",{class:"doux"},"Cette liste reste dans ton téléphone."));
+}
+function carteContenu(p,r,ouv){
+  if(!INCI)return null;
+  const{n,familles}=contenuDe(p,INCI),tete=lireListe(p).items.slice(0,3).map(x=>commeEmballage(x.brut));
+  return el("div",{class:"fiche"},el("h2",{},"Ce qu'il contient"),
+    r.estime.length?null:el("p",{},`En tête de liste, donc les plus présents : ${enumerer(tete)}.`),
+    el("details",{class:"critere",...(ouv.has("contenu")?{open:""}:{}),ontoggle:e=>e.target.open?ouv.add("contenu"):ouv.delete("contenu")},el("summary",{},`Voir les ${n} ingrédients et leur rôle`),
+      el("dl",{class:"familles"},...familles.flatMap(([f,l])=>[el("dt",{},f),el("dd",{},l.map(commeEmballage).join(", "))])),
+      el("p",{class:"doux"},"Un ingrédient a souvent plusieurs rôles : je montre le principal, d'après la base européenne CosIng.")));
+}
 function afficherCosmetique(){
   const{p}=courant,r=noterCosmetique(p),z=$("#resultat"),provisoire=r?.partielle.length>0,faible=r&&!provisoire&&r.note<60;
   if(!courant.rappels)chercherRappels(courant);
   const alerte=alerteRappel(courant,"Ce code-barres a fait l'objet d'un rappel"),versDuel=(c="")=>el("a",{class:"bouton large"+c,href:"#comparer-"+p.code},"Comparer deux cosmétiques");
   const identite=identiteDe(p,el("p",{class:"doux"},genreTexte(p))),base=t=>el("a",{class:"discret",href:`https://fr.openbeautyfacts.org/produit/${p.code}`,rel:"noopener"},t);
-  if(!r)return z.replaceChildren(...[alerte,el("div",{class:"fiche"},identite,el("h2",{},"Pas de note pour ce produit"),el("p",{},raisonSansNote(p)),el("p",{},"Ce n'est ni un bon ni un mauvais signe."),el("a",{class:"bouton large",href:"#scanner"},"Scanner un autre produit"),el("div",{class:"actions"},base("Compléter la fiche sur Open Beauty Facts"))),el("div",{class:"fiche"},el("ul",{class:"controle"},ligneRappel(courant)))].filter(Boolean));
+  if(!r)return z.replaceChildren(...[alerte,el("div",{class:"fiche"},identite,el("h2",{},"Pas de note pour ce produit"),el("p",{},raisonSansNote(p)),el("p",{},"Ce n'est ni un bon ni un mauvais signe."),el("div",{class:"actions"},base("Compléter la fiche sur Open Beauty Facts"))),listeVide(p)?courant.form??=formulaireListe(p,"Ajoute les ingrédients toi-même"):null,el("a",{class:"bouton clair large entre",href:"#scanner"},"Scanner un autre produit"),el("div",{class:"fiche"},el("ul",{class:"controle"},ligneRappel(courant)))].filter(Boolean));
   // Peu de lignes : le détail est ouvert d'office. Ensuite, chaque critère reste comme tu l'as laissé.
   const ouv=courant.ouverts??=new Set(r.blocs.filter(b=>b.lignes.length&&b.lignes.length<4).map(b=>b.cle));
   const repondre=x=>{if(x===null)delete p.rince;else p.rince=x;courant.ouverts=undefined;courant.t0=performance.now();afficher();enregistrer()};
@@ -239,11 +283,13 @@ function afficherCosmetique(){
     provisoire?el("p",{class:"manque doux"},"La fiche ne le dit pas. Un allergène compte moins quand on le rince."):null,
     r.estime.length?el("div",{class:"estime"},el("b",{},"Note estimée : il manque des données sur la fiche"),el("ul",{},...r.estime.map(x=>el("li",{},x[0].toUpperCase()+x.slice(1)+".")))):null,
     provisoire||faible?null:versDuel(),
-    typeof p.rince==="boolean"?el("div",{class:"actions"},el("button",{class:"discret",onclick:()=>repondre(null)},"Changer ma réponse")):null);
-  z.replaceChildren(...[alerte,danger,tete,...conseilsDe(p).map(([t,x])=>el("div",{class:"fiche"},el("h2",{},t),el("p",{},x))),faible?carteAlternatives(courant):null,faible?versDuel(" clair entre"):null,
+    typeof p.rince==="boolean"?el("div",{class:"actions"},el("button",{class:"discret",onclick:()=>repondre(null)},"Changer ma réponse")):null,
+    p.liste_de&&!courant.form?el("div",{class:"actions"},el("button",{class:"discret",onclick:()=>{courant.form=formulaireListe(p,p.liste_de==="toi"?"Corriger ta liste":"Ajoute la liste de ton emballage");afficher();courant.form.scrollIntoView({block:"center"})}},p.liste_de==="toi"?"Corriger ma liste":"Ajouter la liste de mon emballage")):null);
+  z.replaceChildren(...[alerte,danger,tete,courant.form,...conseilsDe(p).map(([t,x])=>el("div",{class:"fiche"},el("h2",{},t),el("p",{},x))),faible?carteAlternatives(courant):null,faible?versDuel(" clair entre"):null,
     provisoire?null:el("div",{class:"fiche"},el("h2",{},"Où partent les points"),...blocsDe(r,NOMS_COSM,NIVEAUX_COSM,ouv),el("p",{class:"total"},el("span",{},"Note"),el("span",{},`${r.note} / 100`))),
+    carteContenu(p,r,ouv),
     el("div",{class:"fiche"},el("h2",{},"À savoir"),el("p",{},"L'emballage ne dit pas les quantités. La note signale des ingrédients à éviter, pas un danger prouvé. Elle ne dit rien de l'efficacité."),el("ul",{class:"controle"},ligneRappel(courant)),
-      el("details",{class:"critere",...(ouv.has("sources")?{open:""}:{}),ontoggle:e=>e.target.open?ouv.add("sources"):ouv.delete("sources")},el("summary",{},"D'où viennent ces informations"),el("p",{},"La liste d'ingrédients vient d'Open Beauty Facts, une base ouverte remplie par des bénévoles. Le classement s'appuie sur le règlement européen des cosmétiques, les listes de perturbateurs endocriniens des autorités européennes et les avis du comité scientifique européen. Le nombre de points est un choix de l'auteur. En cas de doute, l'emballage fait foi.")),
+      el("details",{class:"critere",...(ouv.has("sources")?{open:""}:{}),ontoggle:e=>e.target.open?ouv.add("sources"):ouv.delete("sources")},el("summary",{},"D'où viennent ces informations"),el("p",{},(p.liste_de==="toi"?"Tu as ajouté la liste d'ingrédients. ":p.liste_de==="photo"?"La liste d'ingrédients est lue par un ordinateur sur une photo d'Open Beauty Facts, une base ouverte remplie par des bénévoles. ":"La liste d'ingrédients vient d'Open Beauty Facts, une base ouverte remplie par des bénévoles. ")+"Le rôle des ingrédients vient de CosIng, la base de la Commission européenne. Le classement s'appuie sur le règlement européen des cosmétiques, les listes de perturbateurs endocriniens des autorités européennes et les avis du comité scientifique européen. Le nombre de points est un choix de l'auteur. En cas de doute, l'emballage fait foi.")),
       el("div",{class:"actions"},base("Fiche Open Beauty Facts")))].filter(Boolean));
 }
 function afficher(){

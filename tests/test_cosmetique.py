@@ -6,6 +6,9 @@ S={p["code"]:{**p,"image_front_small_url":IB,"image_front_url":IB} for p in json
 BON,BAS,INTERDIT,SOLAIRE,DENT,RINCE="8718951247024","8712561485524","4005808236923","4005900363633","8710604754231","8710522644058"
 VIDE,ALIMENT,JEU,ABSENT=[ck(i) for i in(71,72,73,74)]
 S[VIDE]={"code":VIDE,"product_name":"Gel douche vanille","product_type":"beauty","categories_tags":["en:shower-gels"]}
+PHOTO,ILLISIBLE=ck(75),ck(76)
+for c in(PHOTO,ILLISIBLE):S[c]={"code":c,"product_name":"Lait corps","product_type":"beauty","images":{"1":{},"ingredients_ar":{},"ingredients_fr":{}}}
+LISTE="Aqua, Glycerin, Cetearyl Alcohol, Dimethicone, Glyceryl Stearate, Carbomer, Phenoxyethanol, Sodium Hydroxide, Parfum, Limonene"
 S[ALIMENT]={**prod(ALIMENT,"Pâte à tartiner",20),"product_type":"food"};S[JEU]={"code":JEU,"product_name":"Manette","product_type":"product"}
 H={"access-control-allow-origin":"*"}
 with sync_playwright() as p:
@@ -19,6 +22,8 @@ with sync_playwright() as p:
         if "openbeautyfacts.org/api/v2/search" in u:
             if panne["x"]:return r.fulfill(status=503,headers=H)
             return r.fulfill(json={"products":[{**S[c],"lang":"fr"} for c in S if c in("3337875766326","3282779416139","3600551020419",BAS)]},headers=H)
+        if "cgi/ingredients.pl" in u:
+            assert "id=ingredients_fr" in u,u;return r.fulfill(json={"status":0,"ingredients_text_from_image":"Une peau douce. INGREDIENTS: "+LISTE+". 75000 PARIS" if PHOTO in u else "Une peau douce"},headers=H)
         if "openbeautyfacts.org/cgi" in u:return r.fulfill(json={"products":[S[BON],S[BAS],S[RINCE],S[VIDE]]},headers=H)
         if "search.open" in u:return r.fulfill(json={"hits":[{"code":ALIMENT,"product_name":"Pâte à tartiner"}]},headers=H)
         c=re.search(r"product/(\d+)",u).group(1);assert "product_type=all" in u,u
@@ -52,6 +57,18 @@ with sync_playwright() as p:
     # Pas d'ingrédients, objet, code absent
     ouvrir(VIDE);vue("vide");assert "Pas de note" in R() and "pas encore ses ingrédients" in R() and pg.get_attribute("text=Compléter la fiche","href")=="https://fr.openbeautyfacts.org/produit/"+VIDE
     pg.evaluate(f"naviguer('#produit-{JEU}')");pg.wait_for_selector("text=ni un aliment ni un cosmétique");pg.evaluate(f"naviguer('#produit-{ABSENT}')");pg.wait_for_selector("text=Produit absent de la base")
+    # Ingrédients seulement en photo : lus, notés avec ≈, et rangés par rôle
+    ouvrir(PHOTO);vue("photo");t=R();assert pg.inner_text(".lecture b").strip("≈ ")=="90" and "≈" in pg.inner_text(".lecture") and "lus automatiquement sur une photo" in t,t
+    pg.click("text=Voir les 10 ingrédients");t=R();vue("contenu");assert "Conservateurs" in t and "Phenoxyethanol" in t and "CosIng" in t and "En tête de liste" not in t
+    ouvrir(ILLISIBLE);assert "Pas de note" in R()
+    # Liste ajoutée à la main : texte refusé, puis noté, gardé après rechargement, corrigé
+    pg.fill("#liste-ingredients","bonjour tout le monde");pg.click("text=Calculer la note");pg.wait_for_selector("text=Je ne reconnais pas assez");pg.evaluate("afficher()");assert pg.input_value("#liste-ingredients")=="bonjour tout le monde"
+    vue("saisie");pg.fill("#liste-ingredients",LISTE);pg.click("text=Calculer la note");pg.wait_for_selector(".lecture b");pg.wait_for_timeout(950);vue("saisie-note");assert pg.inner_text(".lecture b")=="90" and "≈" not in pg.inner_text(".lecture") and "En tête de liste, donc les plus présents : Aqua, Glycerin et Cetearyl alcohol" in R(),R()
+    pg.goto("about:blank");pg.goto(B+"#produit-"+ILLISIBLE);pg.wait_for_selector(".lecture b");pg.click("text=Corriger ma liste");assert "Limonene" in pg.input_value("#liste-ingredients")
+    pg.fill("#liste-ingredients",LISTE.replace(", Limonene",""));pg.click("text=Calculer la note");pg.wait_for_timeout(950);assert pg.inner_text(".lecture b")=="95" and not pg.locator("#liste-ingredients").count()
+    # Produit absent : le cosmétique est créé dans le téléphone et se retrouve dans l'historique
+    pg.evaluate(f"naviguer('#produit-{ABSENT}')");pg.wait_for_selector("text=Est-ce un cosmétique");vue("absent");pg.fill("#nom-produit","Baume <b>maison</b>");pg.fill("#liste-ingredients",LISTE);pg.click("text=Calculer la note");pg.wait_for_selector(".lecture b")
+    pg.goto("about:blank");pg.goto(B+"#historique");pg.wait_for_selector("#liste li");assert "Baume <b>maison</b>" in pg.locator("#liste li").first.inner_text();pg.click("#liste li a >> nth=0");pg.wait_for_selector(".lecture b");pg.wait_for_timeout(950);assert pg.inner_text(".lecture b")=="90"
     # Les réglages des aliments ne changent pas un cosmétique
     pg.evaluate("strict=true;reg.additifs=2;garder()");ouvrir(BAS);assert pg.inner_text(".lecture b")=="12" and not pg.locator(".onglets").count();pg.evaluate("strict=false;reg.additifs=1;garder()")
     # Historique commun
@@ -78,7 +95,7 @@ with sync_playwright() as p:
     mesure=os.environ.get("MESURE") and open(os.environ["MESURE"],encoding="utf8").read()
     for w,z in((320,100),(390,200),(390,100)):
         pg.set_viewport_size({"width":w,"height":700});pg.evaluate(f"document.documentElement.style.fontSize='{z}%'")
-        for x in["#scanner","#rechercher","#historique","#reglages",f"#comparer-{BON}",f"#comparer-{BON}-{BAS}"]+["#produit-"+c for c in(BON,BAS,INTERDIT,SOLAIRE,DENT,RINCE,VIDE)]:
+        for x in["#scanner","#rechercher","#historique","#reglages",f"#comparer-{BON}",f"#comparer-{BON}-{BAS}"]+["#produit-"+c for c in(BON,BAS,INTERDIT,SOLAIRE,DENT,RINCE,VIDE,PHOTO,ABSENT)]:
             pg.evaluate(f"naviguer('{x}')");pg.wait_for_timeout(1000 if mesure and z==100 else 150);l=pg.evaluate("document.documentElement.scrollWidth");assert l<=w,(w,z,x,l)
             if mesure and z==100:
                 m=json.loads(pg.evaluate(mesure));print(w,x,{k:v for k,v in m.items() if v and k!="zones"},[z for z in m["zones"] if not re.search("Anses|CosIng|listes|RappelConso|Open",z)])

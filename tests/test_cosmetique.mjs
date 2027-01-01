@@ -1,7 +1,7 @@
 import fs from "fs";import assert from "assert";
 // cosmetiques.json : vraies fiches d'Open Beauty Facts (licence ODbL), copiées le 31/12/2026.
 const lire=f=>fs.readFileSync(new URL(f,import.meta.url),"utf8");
-const M=new Function(lire("../allergenes.js")+lire("../cosmetique.js")+";return{noterCosmetique,raisonSansNote,genreTexte,rincageDe,choisirCosmetiques,allegerCosmetique,conseilsDe,rayonsCosmetiques,interditsDe,ALLERGENES,SUBSTANCES,lireListe}")();
+const M=new Function(lire("../allergenes.js")+lire("../cosmetique.js")+";return{noterCosmetique,raisonSansNote,genreTexte,rincageDe,choisirCosmetiques,allegerCosmetique,conseilsDe,rayonsCosmetiques,lireInci,trouverListe,photoFiable,contenuDe,listeVide,lettre,interditsDe,ALLERGENES,SUBSTANCES,lireListe}")();
 const vrais=Object.fromEntries(JSON.parse(lire("cosmetiques.json")).map(p=>[p.code,p]));
 // Notes validées avec l'auteur : note, puis points de chaque bloc.
 for(const[c,n,a,b]of[["8718951247024",95,60,35],["8712561485524",12,2,10],["4005808236923",10,0,10],["4005900363633",67,52,15],["8710604754231",94,60,34],["5029053550152",75,40,35],["3574661287201",49,20,35],["3337875766326",100,60,40],["3282779416139",100,60,40],["3600551020419",95,60,35]]){
@@ -48,4 +48,18 @@ const alt=(code,ing,o)=>({...P(ing,o),code,lang:"fr"}),moi=alt("1","Methylparabe
 assert.deepEqual(M.choisirCosmetiques(moi,[moi,alt("2","Parfum"),alt("2","Parfum"),alt("3",""),alt("4","Butylparaben, Parfum"),alt("5","Parfum",{product_name:"Truc"}),alt("6","",{ingredients_text:""}),alt("7","",{product_name:"Lait corps sous la douche"})]).map(x=>x.q.code),["3","2"]);
 assert.deepEqual(M.rayonsCosmetiques(P("",{categories_tags:["en:open-beauty-facts","en:hygiene","en:body-creams"]})),["en:body-creams","en:hand-creams"]);
 assert.equal(M.interditsDe(M.noterCosmetique(vrais["4005808236923"])).length,1);
+// Base européenne des ingrédients : chaque substance du barème ou allergène y est connue, pour ne pas couper une liste.
+const inci=M.lireInci(JSON.parse(lire("../inci.json"))),T=t=>M.trouverListe(t,inci);assert(inci.size>20000);
+for(const[n,f]of[["GLYCERIN","Retiennent l'eau"],["SODIUM LAURETH SULFATE","Nettoient et font mousser"],["CETEARYL ALCOHOL","Adoucissent et protègent"],["PHENOXYETHANOL","Conservateurs"],["PARFUM","Parfument"],["OCTOCRYLENE","Filtres solaires"],["CI 19140","Colorants"],["XANTHAN GUM","Donnent la texture"]])assert.equal(inci.get(M.lettre(n)),f,n);
+// Photo réelle : la publicité et l'adresse autour de la liste sont écartées, les allergènes de la fin sont gardés.
+const LISTE="AQUA / WATER, SODIUM LAURETH SULFATE, GLYCOL DISTEARATE, COCAMIDOPROPYL BETAINE, DIMETHICONE, SODIUM CHLORIDE, CITRIC ACID, HEXYLENE GLYCOL, SODIUM BENZOATE, SALICYLIC ACID, PHENOXYETHANOL, CI 15985/YELLOW 6, Cl 19140/YELLOW 5, COUMARIN, LIMONENE, BENZYL ALCOHOL, BENZYL SALICYLATE, PARFUM/FRAGRANCE.";
+let t=T("Découvrez le pouvoir de notre shampooing pour vos cheveux. INGREDIENTS: "+LISTE+" (F.I.L. Z292364/1). ركز خدمة consumercare@loreal.com Made in France 75000 PARIS");
+assert(M.photoFiable(t));assert.match(t.texte,/^AQUA WATER, SODIUM.*FRAGRANCE$/);const S=x=>M.noterCosmetique({product_type:"beauty",product_name:"Shampooing",ingredients_text:x,liste_de:"photo"});assert.equal(S(t.texte).note,S(LISTE).note);assert.equal(S(t.texte).estime.length,1);
+// Le rôle écrit à côté du nom ne gêne pas, et « capryloyl salicylic acid » reste entier.
+t=T("AQUA/WATER⚫ PROPYLENE GLYCOL⚫ Humectant PARFUM/FRAGRANCE⚫ Parfum CAPRYLOYL SALICYLIC ACID Actif déodorant MAGNESIUM GLUCONATE⚫ Agent de soin CAPRYLYL GLYCOL• Emollient XANTHAN GUM⚫texture PHENOXYETHANOL Conservateur");assert(M.photoFiable(t),t.texte);assert.equal(S(t.texte).note,97);
+// Publicité seule, liste coupée, texte vide : pas de note.
+for(const x of["","Connue pour son pouvoir hydratant, la glycérine. Huile d'argan bio : douceur et souplesse. Sans parabènes.","4 005800 119361 EXP:08/2027","Aqua, glycerin, propylene gly tassium sor ben cocoate, cete 20, tiazine ethylhex dioxi methylene bis tetram to"])assert(!M.photoFiable(T(x)),x);
+// Familles : chaque ingrédient une seule fois, les noms inconnus sont dits.
+const C=M.contenuDe({ingredients_text:"Ingrédients : Aqua (Water), Glycerin, 1,2-Hexanediol, Parfum (Fragrance), Glycerin, Truc inventé"},inci);assert.equal(C.n,5);assert.deepEqual(C.familles.at(-1),["Non reconnus dans la base européenne",["Truc inventé"]]);assert.deepEqual(C.familles.find(f=>f[0]==="Retiennent l'eau")[1],["Glycerin","1-2-Hexanediol"]);
+assert(M.listeVide(P("",{ingredients_text:""}))&&!M.listeVide(P(""))&&!M.listeVide(P("",{ingredients_text:"",product_name:"Lessive liquide"})));
 console.log("cosmétiques ok",Object.keys(M.ALLERGENES).length,"allergènes");

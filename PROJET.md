@@ -114,6 +114,9 @@ Barème séparé dans `cosmetique.js`, sans réglage personnel. 100 points = 60 
 - Rinçage inconnu : note en fourchette et question « Ce produit se rince-t-il ? ». La réponse est gardée dans l'historique.
 - Pas de note avec moins de 3 ingrédients, ni pour une lessive ou un complément alimentaire.
 - Liste mal découpée dans la base : les ingrédients sont cherchés dans tout le texte et la note porte « ≈ ».
+- Ingrédients absents de la fiche, mais photo de la liste disponible : Open Beauty Facts lit la photo. Note affichée avec « ≈ » seulement si au moins 8 ingrédients et 80 % des mots sont reconnus.
+- Sinon, ou si le produit est absent de la base : l'utilisateur ajoute la liste de son emballage (lecture de texte de l'iPhone, ou clavier). Elle reste dans son téléphone et passe avant la photo.
+- « Ce qu'il contient » : chaque ingrédient rangé selon son rôle principal. `inci.json` contient environ 22 700 noms, tirés d'une copie de CosIng publiée par Open Beauty Facts, complétée à la main pour une soixantaine de noms courants.
 - Un aliment et un cosmétique ne se comparent pas.
 - L'appli reconnaît seule le type : Open Food Facts renvoie vers Open Beauty Facts. La recherche par nom demande « Aliments » ou « Cosmétiques ».
 
@@ -145,6 +148,8 @@ Barème séparé dans `cosmetique.js`, sans réglage personnel. 100 points = 60 
 
 **Étape en cours :** version 2, cosmétiques, comparaison de deux produits, fiche produit plus claire, design général et style inspiré d'Apple en ligne depuis le 31/12/2026.
 
+**En attente de validation :** branche `ingredients-cosmetiques` (01/01/2027), pas en ligne : photos d'ingrédients lues, liste ajoutée par l'utilisateur, rôle des ingrédients. Mesure sur 300 fiches françaises sans texte mais avec photo : 107 deviennent notées. Sur 162 produits dont la vraie liste est connue, 142 notes lues tombent à 5 points près, 6 sont trop hautes et 14 trop basses. Réglages choisis sur ce même échantillon : le résultat réel peut être un peu moins bon. Bases écartées : INCI API, The Beauty API et autres services payants (clé secrète impossible dans un site public, qualité non vérifiable) ; recherche en direct de CosIng (clé interne, conditions de réutilisation inconnues).
+
 **Décisions validées**
 
 - 30/12/2026 : vision, périmètre, poids 50 / 25 / 20 / 5, note de base et note personnalisée, mode strict au choix.
@@ -162,13 +167,14 @@ Barème séparé dans `cosmetique.js`, sans réglage personnel. 100 points = 60 
 
 **Points ouverts**
 
+- Essayer « Scanner du texte » de l'iPhone dans le cadre des ingrédients : jamais essayé sur un vrai téléphone.
 - Confirmer sur un vrai iPhone que la caméra ne demande qu'une autorisation par ouverture.
 - Faire essayer l'appli à un proche, sans explication.
 - Fiche produit, relevé à l'avis d'interface et pas encore traité : ouvrir sans réseau un produit déjà scanné.
 - Affichage d'une vraie alerte de rappel : testé seulement avec de fausses données.
 
 
-**Idées pour la version 2** : allergènes, App Store, disponibilité par magasin, profils multiples, statistiques.
+**Idées pour la version 2** : envoyer à Open Beauty Facts les listes ajoutées (demande un compte), alertes européennes Safety Gate, allergènes, App Store, disponibilité par magasin, profils multiples, statistiques.
 
 **Prochaine action :** essayer les cosmétiques et l'appli sur l'iPhone, la faire essayer à un proche, puis choisir la fonction suivante.
 
