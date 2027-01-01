@@ -29,6 +29,13 @@ button{font:inherit;cursor:pointer;color:var(--action);background:#fff;border:0;
 button:active,a.bouton:active{transform:scale(.97);opacity:.75}
 .liste a:active{opacity:.5}
 button.fort{background:var(--action);color:#fff}
+.liste-saisie{margin:0 0 16px}
+.liste-saisie>input,.liste-saisie>textarea{display:block;width:100%;font:inherit;font-size:1.05rem;padding:12px 14px;margin:0 0 16px;border:1px solid #85858b;border-radius:16px;background:#fff;color:inherit;-webkit-appearance:none;appearance:none;resize:vertical}
+.liste-saisie .non{color:var(--perte);font-weight:600}
+.liste-saisie .non:empty{display:none}
+.familles{margin:0 0 12px}
+.familles dt{font-weight:600}
+.familles dd{margin:2px 0 14px;overflow-wrap:anywhere}
 .message{padding:14px 16px;background:#fff;border-radius:20px;border:2px solid var(--perte);margin:0 0 20px}
 .message.info{border-color:transparent}
 

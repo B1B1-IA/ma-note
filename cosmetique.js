@@ -50,6 +50,45 @@ function lireListe(p){
   const items=[...new Set([...base,...couper(t.replace(/\([^()]*\)/g," "),/[,;:•·*\n]|\s[-–]\s|\.\s/)])];
   return{n:base.length,mal:base.some(x=>x.length>LONG),items:items.map(brut=>({brut,cle:lettre(brut)}))};
 }
+// inci.json : famille de chaque ingrédient connu en Europe, sous son nom d'étiquette.
+function lireInci(j){
+  const m=new Map(Object.entries(j).flatMap(([f,l])=>l.split("|").map(n=>[lettre(n),f])));
+  for(const n of Object.values(ALLERGENES).flat().map(lettre))if(m.get(n)!=="Conservateurs")m.set(n,"Parfument");
+  return m;
+}
+// Un texte lu sur une photo mélange publicité, adresse et ingrédients : on garde le passage où presque tous les mots sont des noms d'ingrédients.
+// Certaines marques écrivent le rôle à côté de chaque nom : « GLYCERIN Agent hydratant ».
+const ROLES_ECRITS=/^(AGENTS?|ACTIFS?|DE|D|ET|THE|INGREDIENTS?|ANTI|TRANSPIRANT|HUMECTANT|HYDRATANT|EMOLLIENTS?|CONSERVATEURS?|SOLVANTS?|EMULSIFIANTS?|TEXTURE|SOIN|COMPOSANTS?|DERIVES?|STABILISATEURS?|ANTIOXYDANTS?|TENSIOACTIFS?|LAVANTS?|NETTOYANTS?|COLORANTS?|FIL|F|I|L|CODE)$/;
+function decouper(texte,inci){
+  const mots=[...texte.matchAll(/[\p{L}\p{N}]+/gu)].map(m=>({t:m[0],b:nu(m[0])})).filter(m=>!ROLES_ECRITS.test(m.b)).map(m=>({t:m.t,c:lettre(m.b)})),bouts=[];
+  for(let i=0;i<mots.length;){
+    let k=Math.min(10,mots.length-i);while(k&&!inci.has(mots.slice(i,i+k).map(m=>m.c).join(" ")))k--;
+    const c=mots.slice(i,i+(k||1));bouts.push({nom:c.map(m=>m.t).join(" "),n:c.length,famille:k?inci.get(c.map(m=>m.c).join(" ")):""});i+=c.length;
+  }
+  return bouts;
+}
+function trouverListe(texte,inci){
+  const bouts=decouper(texte,inci);
+  let fin=0,debut=0,max=0,d=0,s=0;bouts.forEach((b,i)=>{s+=b.famille?b.n:-b.n/2;if(s<=0){s=0;d=i+1}else if(s>max){max=s;debut=d;fin=i+1}});
+  const l=bouts.slice(debut,fin),liste=[];
+  l.forEach((b,i)=>{if(b.famille||!i||l[i-1].famille)liste.push({...b});else{const x=liste[liste.length-1];x.nom+=" "+b.nom;x.n+=b.n}});
+  const connus=liste.filter(b=>b.famille),total=l.reduce((t,b)=>t+b.n,0);
+  return{texte:liste.map(b=>b.nom).join(", "),n:connus.length,part:total?connus.reduce((t,b)=>t+b.n,0)/total:0};
+}
+// Une photo coupée ou floue ne donne pas de note : il faut presque tout reconnaître.
+const photoFiable=t=>t.n>=8&&t.part>=.8;
+// Les ingrédients rangés par famille, dans l'ordre de l'emballage.
+function contenuDe(p,inci){
+  const familles=new Map(),vus=new Set(),inconnus=[];
+  const ranger=(nom,f)=>{const c=nu(nom);if(!c||vus.has(c))return;vus.add(c);f?familles.set(f,[...(familles.get(f)||[]),nom]):inconnus.push(nom)};
+  for(const x of(p.ingredients_text||"").replace(/(\d),(\d)/g,"$1-$2").replace(/\([^()]*\)/g," ").split(/[,;•·⚫*\n]|\.\s|\.$/)){
+    const nom=x.replace(/^\s*(ingr[eé]dients?|inci)\b\s*:?/i,"").replace(/\s+/g," ").trim(),b=decouper(nom,inci),f=b.find(y=>y.famille)?.famille;
+    // Plusieurs noms collés : on les sépare.
+    nom.length>LONG/2&&b.filter(y=>y.famille).length>2?b.forEach(y=>y.famille&&ranger(y.nom,y.famille)):ranger(nom,f);
+  }
+  return{n:vus.size,familles:[...familles,...(inconnus.length?[["Non reconnus dans la base européenne",inconnus]]:[])]};
+}
+const listeVide=p=>!PAS_COSMETIQUE.test(mentions(p))&&lireListe(p).n<3;
 function raisonSansNote(p){
   if(PAS_COSMETIQUE.test(mentions(p)))return"D'après sa fiche, ce n'est pas un cosmétique : ce barème ne s'applique pas.";
   const n=lireListe(p).n;return n===0?"La base connaît ce produit, mais pas encore ses ingrédients. Sans eux, impossible de le noter.":n<3?"La liste d'ingrédients de la fiche est trop courte pour être fiable. Impossible de le noter.":"";
@@ -75,7 +114,9 @@ function compter(p,liste,rince){
 function noterCosmetique(p){
   if(raisonSansNote(p))return null;
   const liste=lireListe(p),rince=rincageDe(p),r=compter(p,liste,rince===true),haut=rince===null?compter(p,liste,true).note:r.note;
-  return{...r,estime:liste.mal?["ingrédients : liste mal découpée dans la base. Un ingrédient a pu être oublié et la vraie note peut être plus basse"]:[],partielle:haut>r.note?["rincage"]:[],plage:[r.note,haut]};
+  return{...r,estime:p.liste_de==="photo"?["ingrédients lus automatiquement sur une photo de la base. Compare avec ton emballage : s'il en manque un, la vraie note peut être plus basse"]
+    :p.doute?["ta liste contient des mots que je ne reconnais pas. Vérifie-la : la vraie note peut être plus basse"]
+    :liste.mal?["ingrédients : liste mal découpée dans la base. Un ingrédient a pu être oublié et la vraie note peut être plus basse"]:[],partielle:haut>r.note?["rincage"]:[],plage:[r.note,haut]};
 }
 const interditsDe=r=>r?r.blocs[0].lignes.filter(l=>l.niveau==="interdit"):[];
 // Rappels utiles, sans effet sur la note.
@@ -85,7 +126,7 @@ function conseilsDe(p){
   if(g==="Dentifrice"&&/FLUORI|FLUOROPHOSPHATE|FLUORURE/.test(nu(p.ingredients_text||"")))c.push(["Contient du fluor : aucun point retiré","La Haute Autorité de santé recommande les dentifrices au fluor contre les caries."]);
   return c;
 }
-const allegerCosmetique=p=>Object.fromEntries(["code","product_type","product_name","product_name_fr","categories_tags","ingredients_text","rince"].filter(k=>p[k]!==undefined).map(k=>[k,p[k]]));
+const allegerCosmetique=p=>Object.fromEntries(["code","product_type","product_name","product_name_fr","categories_tags","ingredients_text","rince","liste_de","doute"].filter(k=>p[k]!==undefined).map(k=>[k,p[k]]));
 // Rayons à fouiller : ceux de la fiche, du plus précis au plus large, sans les fourre-tout, puis celui du genre reconnu.
 const FOURRE_TOUT=/^en:(open-beauty-facts|(non-)?open-products-facts|non-open-products-facts|non-food-products|incorrect-product-type|hygiene|body|face|hair|hair-care|suncare|accessories|cosmetics|skincare|creams|showers-and-baths)$/;
 const rayonsCosmetiques=p=>[...new Set([...(p.categories_tags||[]).filter(t=>/^en:[a-z0-9-]+$/.test(t)&&!FOURRE_TOUT.test(t)).slice(-2).reverse(),genreDe(p).rayon].filter(Boolean))];
