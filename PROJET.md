@@ -148,8 +148,6 @@ Barème séparé dans `cosmetique.js`, sans réglage personnel. 100 points = 60 
 
 **Étape en cours :** version 2, cosmétiques, comparaison de deux produits, fiche produit plus claire, design général et style inspiré d'Apple en ligne depuis le 31/12/2026.
 
-**En attente de validation :** branche `ingredients-cosmetiques` (01/01/2027), pas en ligne : photos d'ingrédients lues, liste ajoutée par l'utilisateur, rôle des ingrédients. Mesure sur 300 fiches françaises sans texte mais avec photo : 107 deviennent notées. Sur 162 produits dont la vraie liste est connue, 142 notes lues tombent à 5 points près, 6 sont trop hautes et 14 trop basses. Réglages choisis sur ce même échantillon : le résultat réel peut être un peu moins bon. Bases écartées : INCI API, The Beauty API et autres services payants (clé secrète impossible dans un site public, qualité non vérifiable) ; recherche en direct de CosIng (clé interne, conditions de réutilisation inconnues).
-
 **Décisions validées**
 
 - 30/12/2026 : vision, périmètre, poids 50 / 25 / 20 / 5, note de base et note personnalisée, mode strict au choix.
@@ -164,6 +162,7 @@ Barème séparé dans `cosmetique.js`, sans réglage personnel. 100 points = 60 
 - 31/12/2026 : design général revu : historique par jour, retrait annulable, fourchette partout, textes longs repliés, noms et marques nettoyés, menu lisible avec un texte à 200 %. Mis en ligne et vérifié sur le site avec trois vrais produits, pas encore sur un vrai iPhone.
 - 31/12/2026 : à la demande de l'auteur, style inspiré d'Apple. La police Bricolage est retirée. Mis en ligne et vérifié sur le site avec de vrais produits, pas encore sur un vrai iPhone.
 - 31/12/2026 : cosmétiques : barème, puis maquette validés (voir « Cosmétiques »). Calcul et écrans codés et testés sur une branche, essayés avec de vraies fiches dans un navigateur d'ordinateur, pas sur un iPhone. Sur 400 vraies fiches : 375 notées, dont 300 à 75 ou plus et 17 sous 50 ; 76 en fourchette et 34 estimées. Mise en ligne validée par l'auteur le 31/12/2026.
+- 01/01/2027 : cosmétiques mieux renseignés : photos d'ingrédients lues, liste ajoutée par l'utilisateur, rôle des ingrédients. Mesure sur 300 fiches françaises sans texte mais avec photo : 107 deviennent notées. Sur 162 produits dont la vraie liste est connue, 142 notes lues tombent à 5 points près, 6 sont trop hautes et 14 trop basses. Réglages choisis sur ce même échantillon : le résultat réel peut être un peu moins bon. Bases écartées : INCI API, The Beauty API et autres services payants (clé secrète impossible dans un site public, qualité non vérifiable) ; recherche en direct de CosIng (clé interne, conditions de réutilisation inconnues). Mise en ligne validée par l'auteur le 01/01/2027, pas encore essayé sur un vrai iPhone.
 
 **Points ouverts**
 
