@@ -204,7 +204,7 @@ assert.equal(M.promesseProteines({product_name:"Hipro",labels_tags:["en:source-o
 const prot=(nom,g,kcal,o={},d={},n={})=>M.proteinesDe({product_name:nom,nova_group:4,nutriscore:{"2023":{data:d}},nutriments:{"energy-kj_100g":kcal*4.184,"energy-kcal_100g":kcal,proteins_100g:g,carbohydrates_100g:kcal/4-g,fat_100g:0,sugars_100g:3,...n},...o});
 assert.equal(prot("Skyr",9.5,57).part,67);assert.equal(prot("Skyr",9.5,57).promesse,0);
 for(const[g,part]of[[11.9,12],[12,12],[20,20]])assert.equal(prot("x",g,400).part,part);
-assert.equal(prot("x",11,400),null);assert.equal(prot("Barre protéinée",11,400).part,11);
+assert.deepEqual([[20,400],[19,400],[2,20]].map(([g,k])=>prot("Barre protéinée",g,k).riche),[true,false,false]);assert.equal(prot("x",11,400),null);assert.equal(prot("Barre protéinée",11,400).part,11);
 // Une salade a peu de calories : 2 g de protéines ne la rendent pas intéressante pour autant.
 assert.equal(prot("Salade",2,20),null);
 assert.equal(prot("Petit pot",9,60,{categories_tags:["en:baby-foods"]}),null);assert.equal(prot("Curcuma",20,300,{categories_tags:["en:spices"]}),null);

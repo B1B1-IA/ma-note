@@ -307,7 +307,7 @@ function proteinesDe(p){
   if(part>105||controler(p).points.some(x=>x.grave))part=null;
   if(!promesse&&(part===null||part<PROT_SOURCE||g<PROT_MINI))return null;
   // « Élevé » selon l'étiquetage britannique (NHS) : plus de 22,5 g de sucres pour 100 g, ou 11,25 g pour 100 ml de boisson.
-  return{g,part,promesse,boisson,portion:portion>=5&&portion!==100?portion:null,sucres:v.sugars,sucre:v.sugars>(boisson?11.25:22.5),
+  return{g,part,riche:part>=PROT_RICHE&&g>=PROT_MINI,promesse,boisson,portion:portion>=5&&portion!==100?portion:null,sucres:v.sugars,sucre:v.sugars>(boisson?11.25:22.5),
     ultra:+p.nova_group===4,additifs:new Set((p.additives_tags||[]).map(codeAdditif).filter(Boolean)).size};
 }
 // Comparaison de deux produits. 5 points d'écart ou moins : pas de gagnant (choix de l'auteur, car les fiches sont parfois incomplètes).

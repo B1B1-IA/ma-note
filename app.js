@@ -292,6 +292,8 @@ function afficherCosmetique(){
       el("details",{class:"critere",...(ouv.has("sources")?{open:""}:{}),ontoggle:e=>e.target.open?ouv.add("sources"):ouv.delete("sources")},el("summary",{},"D'où viennent ces informations"),el("p",{},(p.liste_de==="toi"?"Tu as ajouté la liste d'ingrédients. ":p.liste_de==="photo"?"La liste d'ingrédients est lue par un ordinateur sur une photo d'Open Beauty Facts, une base ouverte remplie par des bénévoles. ":"La liste d'ingrédients vient d'Open Beauty Facts, une base ouverte remplie par des bénévoles. ")+"Le rôle des ingrédients vient de CosIng, la base de la Commission européenne. Le classement s'appuie sur le règlement européen des cosmétiques, les listes de perturbateurs endocriniens des autorités européennes et les avis du comité scientifique européen. Le nombre de points est un choix de l'auteur. En cas de doute, l'emballage fait foi.")),
       el("div",{class:"actions"},base("Fiche Open Beauty Facts")))].filter(Boolean));
 }
+// Badge noir et blanc : il dit ce que le produit contient, pas s'il est bon.
+const badgeProteines=p=>proteinesDe(p)?.riche?el("p",{class:"badge"},svg("svg",{width:18,height:18,viewBox:"0 0 24 24","aria-hidden":"true"},svg("path",{d:"M7 6v12M17 6v12M3.5 9v6M20.5 9v6M7 12h10"})),"Riche en protéines"):null;
 // Une information à côté de la note : ce que dit la règle européenne, et ce qui va avec la promesse.
 function carteProteines(p){
   const x=proteinesDe(p);if(!x)return null;
@@ -329,7 +331,7 @@ function afficher(){
   // Un critère inconnu est laissé de côté : on donne la fourchette possible.
   const manques=[...base.estime,...r.partielle.map(k=>`${NOMS[k].toLowerCase()} : ${k==="additifs"?"liste d'ingrédients absente":"degré de transformation inconnu"}, donc non compté`)];
   const deuxNotes=mien.note!==base.note||floue(mien)&&mien.plage.join()!==base.plage.join(),faible=mien.note<60,liste=()=>el("ul",{},...manques.map(x=>el("li",{},x[0].toUpperCase()+x.slice(1)+"."))),valeurs=()=>el("p",{},`Valeurs connues pour 100 g : ${connues(p).join(", ")}.`);
-  const tete=el("div",{class:"fiche tete p-"+(r.partielle.length?0:palier(r.note))},identite,cadran(r,courant.t0),
+  const tete=el("div",{class:"fiche tete p-"+(r.partielle.length?0:palier(r.note))},identite,badgeProteines(p),cadran(r,courant.t0),
     floue(r)?el("p",{class:"manque"},`Il manque ${enumerer(r.partielle.map(k=>k==="additifs"?"la liste d'ingrédients":"le degré de transformation"))}.`):null,
     floue(r)?el("details",{class:"critere",...(ouverts.has("manques")?{open:""}:{}),ontoggle:e=>e.target.open?ouverts.add("manques"):ouverts.delete("manques")},el("summary",{},"Voir ce qui manque"),liste(),el("p",{},`Avec les seules données connues, la note serait ≈${r.note}.`),valeurs())
       :manques.length?el("div",{class:"estime"},el("b",{},"Note estimée : il manque des données sur la fiche"),liste(),valeurs()):null,
