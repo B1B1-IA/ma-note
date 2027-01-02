@@ -26,8 +26,8 @@ with sync_playwright() as p:
         for x in oui:assert x in t,(x,t)
         for x in non:assert x not in t,(x,t)
     # Badge au-dessus du compteur, à droite, seulement à partir de 20 % des calories
-    badge=pg.locator(".tete .badge")
-    for c,n in((RICHE,1),(SUCRE,1),(PARTIE,0),(NON,0),(VIDE,0),(RIEN,0),(BUE,1)):carte(c);assert badge.count()==n,c
+    badge=pg.locator("#resultat .badge")
+    for c,n in((RICHE,1),(SUCRE,1),(PARTIE,0),(NON,0),(VIDE,0),(RIEN,0),(POUDRE,1),(BUE,1)):carte(c);assert badge.count()==n,c
     x,y,t=badge.bounding_box(),pg.locator(".cadran").bounding_box(),pg.locator(".tete").bounding_box();assert x["y"]+x["height"]<=y["y"]+1 and x["x"]+x["width"]/2>t["x"]+t["width"]/2,(x,y)
     # Sans promesse : une information, sans commentaire
     a(carte(RICHE),["Riche en protéines","9,5 g pour 100 g","67 % des calories"],["Vraiment","Ce qui va avec","portion"])
