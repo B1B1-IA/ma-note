@@ -177,8 +177,7 @@ Une information à côté de la note. Elle ne change jamais la note : le Nutri-S
 - 01/01/2027 : cosmétiques mieux renseignés : photos d'ingrédients lues, liste ajoutée par l'utilisateur, rôle des ingrédients. Mesure sur 300 fiches françaises sans texte mais avec photo : 107 deviennent notées. Sur 162 produits dont la vraie liste est connue, 142 notes lues tombent à 5 points près, 6 sont trop hautes et 14 trop basses. Réglages choisis sur ce même échantillon : le résultat réel peut être un peu moins bon. Bases écartées : INCI API, The Beauty API et autres services payants (clé secrète impossible dans un site public, qualité non vérifiable) ; recherche en direct de CosIng (clé interne, conditions de réutilisation inconnues). Mise en ligne validée par l'auteur le 01/01/2027, pas encore essayé sur un vrai iPhone.
 - 02/01/2027 : carte « Protéines » et contrôle « Vraiment protéiné ? », maquette validée par l'auteur. Testée, et essayée avec 14 vrais produits dans un navigateur d'ordinateur, pas sur un iPhone. Mise en ligne validée par l'auteur le 02/01/2027.
 - 02/01/2027 : badge « Riche en protéines » au-dessus du compteur, demandé par l'auteur. Mise en ligne validée le 02/01/2027, pas encore essayé sur un vrai iPhone.
-
-**En attente de validation :** branche `badge-sans-note` (02/01/2027), pas en ligne : l'auteur ne voyait pas le badge. Il manquait sur les produits sans note, comme la whey.
+- 02/01/2027 : l'auteur ne voyait pas le badge sur son iPhone. Il manquait sur les produits sans note, comme la whey : corrigé et mise en ligne validée. Cause exacte sur son téléphone à confirmer (ancienne version gardée en mémoire possible).
 
 **Points ouverts**
 
