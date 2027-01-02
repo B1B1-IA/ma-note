@@ -129,7 +129,7 @@ Barème séparé dans `cosmetique.js`, sans réglage personnel. 100 points = 60 
 Une information à côté de la note. Elle ne change jamais la note : le Nutri-Score compte déjà les protéines.
 
 - **Règle :** règlement européen 1924/2006. « Source de protéines » à partir de 12 % des calories, « riche » à partir de 20 %.
-- **Badge « Riche en protéines »** au-dessus du compteur, à partir de 20 % des calories et de 3 g pour 100 g. Il s'affiche aussi sans compteur, pour les poudres de protéines. Noir et blanc, car il ne dit pas que le produit est bon.
+- **Badge « Riche en protéines »** au-dessus du compteur, à partir de 20 % des calories et de 3 g pour 100 g. Il s'affiche aussi sans compteur, pour les poudres de protéines. Il donne aussi les grammes pour 100 g. Noir et jaune, jamais vert ni rouge, car il ne dit pas que le produit est bon.
 - **« Vraiment protéiné ? »** s'affiche si le nom ou les mentions de la fiche promettent des protéines (ou pour la marque HiPRO). La carte montre alors aussi les sucres, l'ultra-transformation et les additifs.
 - **« Très sucré » :** plus de 22,5 g de sucres pour 100 g, ou 11,25 g pour 100 ml de boisson (seuil « élevé » britannique, NHS).
 - **Pas de carte** sans promesse si les protéines font moins de 12 % des calories ou moins de 3 g pour 100 g (une salade, par exemple), ni pour les aliments pour bébé et les épices.
@@ -178,6 +178,7 @@ Une information à côté de la note. Elle ne change jamais la note : le Nutri-S
 - 02/01/2027 : carte « Protéines » et contrôle « Vraiment protéiné ? », maquette validée par l'auteur. Testée, et essayée avec 14 vrais produits dans un navigateur d'ordinateur, pas sur un iPhone. Mise en ligne validée par l'auteur le 02/01/2027.
 - 02/01/2027 : badge « Riche en protéines » au-dessus du compteur, demandé par l'auteur. Mise en ligne validée le 02/01/2027, pas encore essayé sur un vrai iPhone.
 - 02/01/2027 : l'auteur ne voyait pas le badge sur son iPhone. Il manquait sur les produits sans note, comme la whey : corrigé et mise en ligne validée. Cause exacte sur son téléphone à confirmer (ancienne version gardée en mémoire possible).
+- 02/01/2027 : badge protéines redessiné à la demande de l'auteur : pastille jaune, haltère et grammes pour 100 g. Mise en ligne validée, pas encore essayé sur un vrai iPhone.
 
 **Points ouverts**
 
