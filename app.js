@@ -292,6 +292,22 @@ function afficherCosmetique(){
       el("details",{class:"critere",...(ouv.has("sources")?{open:""}:{}),ontoggle:e=>e.target.open?ouv.add("sources"):ouv.delete("sources")},el("summary",{},"D'où viennent ces informations"),el("p",{},(p.liste_de==="toi"?"Tu as ajouté la liste d'ingrédients. ":p.liste_de==="photo"?"La liste d'ingrédients est lue par un ordinateur sur une photo d'Open Beauty Facts, une base ouverte remplie par des bénévoles. ":"La liste d'ingrédients vient d'Open Beauty Facts, une base ouverte remplie par des bénévoles. ")+"Le rôle des ingrédients vient de CosIng, la base de la Commission européenne. Le classement s'appuie sur le règlement européen des cosmétiques, les listes de perturbateurs endocriniens des autorités européennes et les avis du comité scientifique européen. Le nombre de points est un choix de l'auteur. En cas de doute, l'emballage fait foi.")),
       el("div",{class:"actions"},base("Fiche Open Beauty Facts")))].filter(Boolean));
 }
+// Une information à côté de la note : ce que dit la règle européenne, et ce qui va avec la promesse.
+function carteProteines(p){
+  const x=proteinesDe(p);if(!x)return null;
+  const{part,promesse}=x,riche=part>=PROT_RICHE,source=part>=PROT_SOURCE,pour=x.boisson?"100 ml":"100 g",trait=n=>svg("rect",{class:"repere",x:n/40*100+"%",width:2,height:"100%"});
+  const verdict=part===null?"Impossible à vérifier":!promesse?riche?"Riche en protéines":"Source de protéines":part>=promesse?x.sucre?"Oui, mais très sucré":"Oui, promesse tenue":source?"En partie":"Non, pas assez";
+  const phrase=part===null?x.g===null?"La fiche ne donne pas la quantité de protéines. Regarde le tableau nutritionnel de l'emballage.":"Les valeurs de la fiche sont incomplètes ou ne vont pas ensemble. Regarde le tableau nutritionnel de l'emballage."
+    :`Les protéines apportent ${part} % des calories.`+(part>=promesse?"":source?` C'est une « source de protéines », mais pas un produit « riche en protéines » : il en faut ${PROT_RICHE} %.`:` Il en faut au moins ${PROT_SOURCE} % pour être une « source de protéines ».`);
+  const avec=!promesse?[]:[x.sucres===null?null:el("li",{class:x.sucre?"non":"neutre"},`${x.sucre?"Beaucoup de sucres":"Sucres"} : ${nb(x.sucres)} g pour ${pour}`),x.ultra?el("li",{class:"non"},"Produit ultra-transformé"):null,x.additifs?el("li",{class:"non"},`${x.additifs} additif${x.additifs>1?"s":""}`):null].filter(Boolean);
+  return el("div",{class:"fiche prot"},el("h2",{},promesse?"Vraiment protéiné ?":"Protéines"),el("p",{class:"verdict"},verdict),
+    x.g===null?null:el("p",{class:"grammes"},el("b",{},nb(x.g)+" g"),` pour ${pour}`),
+    x.g===null||!x.portion?null:el("p",{class:"grammes"},el("b",{},nb(x.g*x.portion/100)+" g"),` par portion de ${nb(x.portion)} ${x.boisson?"ml":"g"}`),
+    part===null?null:el("div",{"aria-hidden":"true"},svg("svg",{class:"part"},svg("rect",{class:"fond",width:"100%",height:10,y:4,rx:5}),svg("rect",{width:Math.min(100,part/40*100)+"%",height:10,y:4,rx:5}),trait(PROT_SOURCE),trait(PROT_RICHE)),el("div",{class:"reperes"},el("span",{},`${PROT_SOURCE} %`,el("br"),"source"),el("span",{},`${PROT_RICHE} %`,el("br"),"riche"))),
+    el("p",{},phrase),
+    ...(avec.length?[el("h3",{},"Ce qui va avec"),el("ul",{class:"controle"},...avec)]:[]),
+    el("details",{class:"critere",...(ouverts.has("proteines")?{open:""}:{}),ontoggle:e=>e.target.open?ouverts.add("proteines"):ouverts.delete("proteines")},el("summary",{},"Comment c'est calculé"),el("p",{},`C'est la règle européenne des emballages : ${PROT_SOURCE} % des calories pour « source de protéines », ${PROT_RICHE} % pour « riche ». Cette carte ne change pas la note.`)));
+}
 function afficher(){
   if(estCosmetique(courant.p))return afficherCosmetique();
   const{p}=courant,base=noter(p),mien=noter(p,reg,strict),z=$("#resultat"),ctl=controler(p),identite=identiteDe(p);
@@ -305,7 +321,7 @@ function afficher(){
     cmp.length?el("div",{},el("h3",{},"Comparé à la moyenne officielle"),el("p",{class:"doux"},`« ${p.ref.nom} », table Ciqual 2025 de l'Anses, pour 100 g.`),el("table",{class:"ticket trois"},el("thead",{},el("tr",{},el("th",{},"Nutriment"),el("th",{},"Produit"),el("th",{},"Moyenne"))),el("tbody",{},...cmp.map(l=>el("tr",{},el("td",{},l.nom),el("td",{},nb(l.produit)+" g"),el("td",{},nb(l.moyenne)+" g")))))):null),
     el("div",{class:"actions"},el("a",{class:"discret",href:`https://fr.openfoodfacts.org/produit/${p.code}`,rel:"noopener"},"Fiche Open Food Facts")));
   if(!base){const nova=+p.nova_group,add=(p.additives_tags||[]).map(codeAdditif).filter(Boolean);
-    z.replaceChildren(...[alerte,el("div",{class:"fiche"},identite,el("h2",{},"Pas de note pour ce produit"),el("p",{},nutriscoreDe(p).raison),connues(p).length?el("p",{},`Valeurs connues pour 100 g : ${connues(p).join(", ")}.`):null,nova?el("p",{},`Transformation : groupe Nova ${nova} sur 4.`):null,add.length?el("p",{},`Additifs déclarés : ${[...new Set(add)].map(x=>"E"+x).join(", ")}.`):null,versDuel()),/^Il manque/.test(nutriscoreDe(p).raison)?carteSemblables(courant):null,pied].filter(Boolean));return}
+    z.replaceChildren(...[alerte,el("div",{class:"fiche"},identite,el("h2",{},"Pas de note pour ce produit"),el("p",{},nutriscoreDe(p).raison),connues(p).length?el("p",{},`Valeurs connues pour 100 g : ${connues(p).join(", ")}.`):null,nova?el("p",{},`Transformation : groupe Nova ${nova} sur 4.`):null,add.length?el("p",{},`Additifs déclarés : ${[...new Set(add)].map(x=>"E"+x).join(", ")}.`):null,versDuel()),/^Il manque/.test(nutriscoreDe(p).raison)?carteSemblables(courant):null,carteProteines(p),pied].filter(Boolean));return}
   const r=detail==="base"?base:mien,corps=blocsDe(r,NOMS,NIVEAUX,ouverts);
   corps.push(el("p",{class:"total"},el("span",{},floue(r)?"Avec les données connues":"Note, arrondie"),el("span",{},`${floue(r)?"≈":""}${r.note} / 100`)));
   // Le choix commande le cadran et le détail ; les deux notes restent toujours visibles.
@@ -323,7 +339,7 @@ function afficher(){
     faible?null:versDuel());
   const ticket=el("div",{class:"fiche"},el("h2",{},"Où partent les points"),deuxNotes?el("p",{class:"doux"},detail==="base"?"Détail de la note de base":"Détail de « Ma note »"):null,...corps);
   const alt=faible?carteAlternatives(courant):null;
-  z.replaceChildren(...[alerte,tete,mien.partielle.length>1?carteSemblables(courant):null,alt,faible?versDuel(" clair entre"):null,ticket,pied].filter(Boolean));
+  z.replaceChildren(...[alerte,tete,mien.partielle.length>1?carteSemblables(courant):null,alt,faible?versDuel(" clair entre"):null,carteProteines(p),ticket,pied].filter(Boolean));
 }
 function lien(q,note,sous,garde){const img=q.image_front_small_url||q.image;connus.set(String(q.code),{nom:q.nom||nomDe(q),image:img,miroir:miroirDe(q),product_type:q.product_type||q.p?.product_type});return el("a",{href:cible(q.code)},image(img,miroirDe(q),"vignette","",garde),note!=null?el("span",{class:"mini"+(q.plage?" large-plage":"")+" p-"+(/\d/.test(note)&&!q.partiel?palier(+String(note).replace("≈","")):0)},String(note)):null,el("span",{},q.nom?propre(q.nom):nomDe(q),el("br"),el("span",{class:"doux"},sous??sousDe(q))))}
 

@@ -287,6 +287,29 @@ function rayonsCommuns(l){
   const rang=t=>{const p=c.filter(x=>x.includes(t)).map(x=>x.indexOf(t)/x.length);return p.reduce((a,b)=>a+b,0)/p.length};
   return[...n].filter(([t,k])=>k>=c.length/2&&/^[a-z]{2}:[a-z0-9-]+$/.test(t)).map(x=>x[0]).sort((a,b)=>rang(a)-rang(b));
 }
+// Protéines : règlement européen 1924/2006. « Source » à partir de 12 % des calories, « riche » à partir de 20 %. Ne change pas la note.
+const PROT_SOURCE=12,PROT_RICHE=20,PROT_MINI=3;
+// Part des calories que l'emballage promet, d'après le nom et les mentions de la fiche. 0 : aucune promesse.
+function promesseProteines(p){
+  const nom=`${p.product_name_fr||""} ${p.product_name||""}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/((pauvre|faible|reduite?)s? en |sans |moins de |low[ -]|hypo[ -]?)protei/g,""),l=p.labels_tags||[];
+  const source=/sources? (de|of) protei/;
+  return/protei|\bhipro\b/.test(nom.replace(source,""))||l.includes("en:high-proteins")?PROT_RICHE:source.test(nom)||l.includes("en:source-of-proteins")?PROT_SOURCE:0;
+}
+// Rend null quand il n'y a rien d'utile à dire : peu de protéines et aucune promesse.
+function proteinesDe(p){
+  // Ces mentions ne s'appliquent pas aux bébés, et une épice se mange en trop petite quantité.
+  if((p.categories_tags||[]).some(t=>/^en:(baby-foods|baby-milks|spices)$/.test(t)))return null;
+  // Arrondie, car déduite par calcul. Sous 5 g, c'est presque toujours une erreur de saisie.
+  const portion=Math.round(p.portion);
+  const v=valeursDe(p),promesse=promesseProteines(p),kcal=(kcalDe(p)??v.energy)/4.184,g=v.proteins,boisson=p.nutriscore?.["2023"]?.data?.is_beverage==1&&!enPoudre(p);
+  let part=g!==null&&kcal>0?Math.round(400*g/kcal):null;
+  // Valeurs incohérentes : pas de verdict. Les protéines seules n'apportent jamais plus de 100 % des calories, aux arrondis près.
+  if(part>105||controler(p).points.some(x=>x.grave))part=null;
+  if(!promesse&&(part===null||part<PROT_SOURCE||g<PROT_MINI))return null;
+  // « Élevé » selon l'étiquetage britannique (NHS) : plus de 22,5 g de sucres pour 100 g, ou 11,25 g pour 100 ml de boisson.
+  return{g,part,promesse,boisson,portion:portion>=5&&portion!==100?portion:null,sucres:v.sugars,sucre:v.sugars>(boisson?11.25:22.5),
+    ultra:+p.nova_group===4,additifs:new Set((p.additives_tags||[]).map(codeAdditif).filter(Boolean)).size};
+}
 // Comparaison de deux produits. 5 points d'écart ou moins : pas de gagnant (choix de l'auteur, car les fiches sont parfois incomplètes).
 const ECART_NET=5;
 function departager(a,b,reg={},strict=false,note=noter){

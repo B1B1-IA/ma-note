@@ -1,6 +1,6 @@
 import fs from "fs";import assert from "assert";
 const js=fs.readFileSync(new URL("../additifs.js",import.meta.url),"utf8")+fs.readFileSync(new URL("../bareme.js",import.meta.url),"utf8");
-const M=new Function(js+";return{departager,valeursComparees,nutriscoreDe,calculerNutriscore,comparer,valeursDe,noter,criteres,controler,codeValide,choisir,interpole,ECHELLES,ADDITIFS,FAMILLES,NIVEAUX,niveauDe,signauxDe,completer,lisible,memeProduit,connues,alleger,borneDe,miroirDe,rayonsCommuns,rayonsUtiles}")();
+const M=new Function(js+";return{proteinesDe,promesseProteines,departager,valeursComparees,nutriscoreDe,calculerNutriscore,comparer,valeursDe,noter,criteres,controler,codeValide,choisir,interpole,ECHELLES,ADDITIFS,FAMILLES,NIVEAUX,niveauDe,signauxDe,completer,lisible,memeProduit,connues,alleger,borneDe,miroirDe,rayonsCommuns,rayonsUtiles}")();
 const P=(o={},score=18,d={})=>({nutriscore:{"2023":{score,grade:"d",data:{components:{negative:[{id:"sugars",points:10,value:40,unit:"g"},{id:"salt",points:5,value:1,unit:"g"}]},...d}}},nova_group:4,ingredients_text:"x",additives_tags:[],labels_tags:[],...o});
 let r=M.noter(P());assert.equal(r.note,12+25+0+0);
 for(let s=-17;s<=40;s++)for(const a of[[],["en:e250","en:e451"],["en:e621","en:e951","en:e250"]])for(const g of[{},{additifs:2,bio:0},{nutrition:0,transformation:2}])for(const st of[false,true]){r=M.noter(P({additives_tags:a},s),g,st);
@@ -196,3 +196,22 @@ assert.equal(dep(P({},0),simple(0)).gagnant,1);assert.equal(dep(P({},0),simple(0
 assert.equal(M.valeursComparees(chic(5)).sugars,1.3);assert.equal(M.valeursComparees({}).salt,null);
 assert.equal(M.valeursComparees({nutriments:nut(1000,1,1,1,1,1,1)}).sugars,1);
 console.log("comparaison de deux produits : OK");
+
+// Protéines : la promesse de l'emballage, vérifiée avec la règle européenne. N'entre jamais dans la note.
+for(const[nom,x]of[["Barre protéinée",20],["High Protein Pudding",20],["Pain hyperprotéiné",20],["Yogur proteico",20],["Muesli source de protéines",12],["Pain pauvre en protéines",0],["Pâtes hypoprotéinées",0],["Boisson sans protéines de lait",0],["Barre protéinée sans protéines de lait",20],["Sans sucres, riche en protéines",20],["Low protein bread",0],["Skyr nature",0]])assert.equal(M.promesseProteines({product_name:nom}),x,nom);
+assert.equal(M.promesseProteines({product_name:"Hipro",labels_tags:["en:source-of-proteins","en:high-proteins"]}),20);assert.equal(M.promesseProteines({labels_tags:["en:source-of-proteins"]}),12);
+// prot(nom, grammes, kcal) : le reste de l'énergie vient des glucides.
+const prot=(nom,g,kcal,o={},d={},n={})=>M.proteinesDe({product_name:nom,nova_group:4,nutriscore:{"2023":{data:d}},nutriments:{"energy-kj_100g":kcal*4.184,"energy-kcal_100g":kcal,proteins_100g:g,carbohydrates_100g:kcal/4-g,fat_100g:0,sugars_100g:3,...n},...o});
+assert.equal(prot("Skyr",9.5,57).part,67);assert.equal(prot("Skyr",9.5,57).promesse,0);
+for(const[g,part]of[[11.9,12],[12,12],[20,20]])assert.equal(prot("x",g,400).part,part);
+assert.equal(prot("x",11,400),null);assert.equal(prot("Barre protéinée",11,400).part,11);
+// Une salade a peu de calories : 2 g de protéines ne la rendent pas intéressante pour autant.
+assert.equal(prot("Salade",2,20),null);
+assert.equal(prot("Petit pot",9,60,{categories_tags:["en:baby-foods"]}),null);assert.equal(prot("Curcuma",20,300,{categories_tags:["en:spices"]}),null);
+assert.deepEqual([22.5,22.6].map(s=>prot("x",25,400,{},{},{sugars_100g:s}).sucre),[false,true]);
+assert.deepEqual([11.25,11.3].map(s=>prot("x",5,80,{},{is_beverage:1},{sugars_100g:s}).sucre),[false,true]);
+// Valeurs absentes ou incohérentes : pas de verdict, et rien du tout sans promesse.
+for(const n of[{proteins_100g:undefined},{"energy-kj_100g":undefined,"energy-kcal_100g":undefined},{sugars_100g:99},{"energy-kj_100g":4000},{"energy-kcal_100g":10}]){assert.equal(prot("Barre protéinée",25,400,{},{},n).part,null);assert.equal(prot("Barre",25,400,{},{},n),null)}
+assert.equal(prot("x",25,400,{portion:100}).portion,null);assert.deepEqual([30,159.9,99.9,1.7,undefined].map(x=>prot("x",25,400,{portion:x}).portion),[30,160,null,null,null]);assert.equal(M.promesseProteines({product_name:"Yaourt à boire Hipro Mangue"}),20);assert.equal(prot("x",25,400,{additives_tags:["en:e322","en:e322i","en:e471"]}).additifs,2);
+r=P({nutriments:{"energy-kcal_100g":400,proteins_100g:25}});assert.deepEqual(M.noter(r),M.noter({...r,product_name:"Barre protéinée",labels_tags:["en:high-proteins"]}));
+console.log("protéines : OK");
