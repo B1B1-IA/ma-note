@@ -124,6 +124,17 @@ Barème séparé dans `cosmetique.js`, sans réglage personnel. 100 points = 60 
 
 **Sources :** [règlement 1223/2009](https://eur-lex.europa.eu/eli/reg/2009/1223/2026-05-18/fra), CosIng, [listes de perturbateurs endocriniens](https://edlists.org/the-ed-lists), avis du comité scientifique européen (CSSC).
 
+## Carte « Protéines »
+
+Une information à côté de la note. Elle ne change jamais la note : le Nutri-Score compte déjà les protéines.
+
+- **Règle :** règlement européen 1924/2006. « Source de protéines » à partir de 12 % des calories, « riche » à partir de 20 %.
+- **« Vraiment protéiné ? »** s'affiche si le nom ou les mentions de la fiche promettent des protéines (ou pour la marque HiPRO). La carte montre alors aussi les sucres, l'ultra-transformation et les additifs.
+- **« Très sucré » :** plus de 22,5 g de sucres pour 100 g, ou 11,25 g pour 100 ml de boisson (seuil « élevé » britannique, NHS).
+- **Pas de carte** sans promesse si les protéines font moins de 12 % des calories ou moins de 3 g pour 100 g (une salade, par exemple), ni pour les aliments pour bébé et les épices.
+- **Pas de verdict** si les valeurs manquent ou se contredisent.
+- Écartés : objectif personnel par jour, note pour les poudres de protéines.
+
 ## Choix techniques, en mots simples
 
 | Choix | Raison | Limite connue |
@@ -164,6 +175,8 @@ Barème séparé dans `cosmetique.js`, sans réglage personnel. 100 points = 60 
 - 31/12/2026 : cosmétiques : barème, puis maquette validés (voir « Cosmétiques »). Calcul et écrans codés et testés sur une branche, essayés avec de vraies fiches dans un navigateur d'ordinateur, pas sur un iPhone. Sur 400 vraies fiches : 375 notées, dont 300 à 75 ou plus et 17 sous 50 ; 76 en fourchette et 34 estimées. Mise en ligne validée par l'auteur le 31/12/2026.
 - 01/01/2027 : cosmétiques mieux renseignés : photos d'ingrédients lues, liste ajoutée par l'utilisateur, rôle des ingrédients. Mesure sur 300 fiches françaises sans texte mais avec photo : 107 deviennent notées. Sur 162 produits dont la vraie liste est connue, 142 notes lues tombent à 5 points près, 6 sont trop hautes et 14 trop basses. Réglages choisis sur ce même échantillon : le résultat réel peut être un peu moins bon. Bases écartées : INCI API, The Beauty API et autres services payants (clé secrète impossible dans un site public, qualité non vérifiable) ; recherche en direct de CosIng (clé interne, conditions de réutilisation inconnues). Mise en ligne validée par l'auteur le 01/01/2027, pas encore essayé sur un vrai iPhone.
 
+**En attente de validation :** branche `proteines` (02/01/2027), pas en ligne : carte « Protéines » et contrôle « Vraiment protéiné ? », maquette validée par l'auteur. Testée, et essayée avec 14 vrais produits dans un navigateur d'ordinateur, pas sur un iPhone.
+
 **Points ouverts**
 
 - Essayer « Scanner du texte » de l'iPhone dans le cadre des ingrédients : jamais essayé sur un vrai téléphone.
@@ -173,7 +186,7 @@ Barème séparé dans `cosmetique.js`, sans réglage personnel. 100 points = 60 
 - Affichage d'une vraie alerte de rappel : testé seulement avec de fausses données.
 
 
-**Idées pour la version 2** : envoyer à Open Beauty Facts les listes ajoutées (demande un compte), alertes européennes Safety Gate, allergènes, App Store, disponibilité par magasin, profils multiples, statistiques.
+**Idées pour la version 2** : alternatives plus riches en protéines et bien notées, protéines pour 100 kcal dans la comparaison, envoyer à Open Beauty Facts les listes ajoutées (demande un compte), alertes européennes Safety Gate, allergènes, App Store, disponibilité par magasin, profils multiples, statistiques.
 
 **Prochaine action :** essayer les cosmétiques et l'appli sur l'iPhone, la faire essayer à un proche, puis choisir la fonction suivante.
 
