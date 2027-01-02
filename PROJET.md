@@ -176,8 +176,7 @@ Une information à côté de la note. Elle ne change jamais la note : le Nutri-S
 - 31/12/2026 : cosmétiques : barème, puis maquette validés (voir « Cosmétiques »). Calcul et écrans codés et testés sur une branche, essayés avec de vraies fiches dans un navigateur d'ordinateur, pas sur un iPhone. Sur 400 vraies fiches : 375 notées, dont 300 à 75 ou plus et 17 sous 50 ; 76 en fourchette et 34 estimées. Mise en ligne validée par l'auteur le 31/12/2026.
 - 01/01/2027 : cosmétiques mieux renseignés : photos d'ingrédients lues, liste ajoutée par l'utilisateur, rôle des ingrédients. Mesure sur 300 fiches françaises sans texte mais avec photo : 107 deviennent notées. Sur 162 produits dont la vraie liste est connue, 142 notes lues tombent à 5 points près, 6 sont trop hautes et 14 trop basses. Réglages choisis sur ce même échantillon : le résultat réel peut être un peu moins bon. Bases écartées : INCI API, The Beauty API et autres services payants (clé secrète impossible dans un site public, qualité non vérifiable) ; recherche en direct de CosIng (clé interne, conditions de réutilisation inconnues). Mise en ligne validée par l'auteur le 01/01/2027, pas encore essayé sur un vrai iPhone.
 - 02/01/2027 : carte « Protéines » et contrôle « Vraiment protéiné ? », maquette validée par l'auteur. Testée, et essayée avec 14 vrais produits dans un navigateur d'ordinateur, pas sur un iPhone. Mise en ligne validée par l'auteur le 02/01/2027.
-
-**En attente de validation :** branche `badge-proteines` (02/01/2027), pas en ligne : badge « Riche en protéines » demandé par l'auteur.
+- 02/01/2027 : badge « Riche en protéines » au-dessus du compteur, demandé par l'auteur. Mise en ligne validée le 02/01/2027, pas encore essayé sur un vrai iPhone.
 
 **Points ouverts**
 
