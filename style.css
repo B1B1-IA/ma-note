@@ -96,6 +96,7 @@ div.vignette{background:var(--fond)}
 .critere summary::after{content:"";position:absolute;right:4px;top:21px;width:8px;height:8px;border:solid var(--doux);border-width:0 2px 2px 0;transform:rotate(45deg)}
 .critere[open] summary::after{transform:translateY(4px) rotate(225deg)}
 .critere .haut{display:flex;justify-content:space-between;gap:12px;font-weight:600}
+.critere .haut span:first-child,.total span:first-child{overflow-wrap:anywhere}
 .critere .haut span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
 .jauge{display:block;width:100%;height:6px;margin-top:8px;border-radius:3px;background:var(--piste)}
 .jauge rect{fill:var(--ton)}
@@ -227,3 +228,5 @@ h2+.ecart{border-top:0;padding-top:4px}
 .reperes{display:flex;justify-content:space-between;font-size:.85rem;line-height:1.3;color:var(--doux);margin-bottom:8px}
 .reperes span:first-child{width:30%;text-align:right}.reperes span:last-child{width:50%}
 .controle .neutre::before{content:"•";color:var(--doux);left:8px}
+.badge{display:flex;align-items:center;gap:6px;width:fit-content;margin:10px 0 0 auto;padding:4px 12px 4px 10px;border-radius:999px;background:var(--encre);color:var(--papier);font-size:.85rem;font-weight:600;line-height:1.3}
+.badge svg{flex:none;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}

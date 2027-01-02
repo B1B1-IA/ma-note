@@ -25,6 +25,10 @@ with sync_playwright() as p:
     def a(t,oui,non=()):
         for x in oui:assert x in t,(x,t)
         for x in non:assert x not in t,(x,t)
+    # Badge au-dessus du compteur, à droite, seulement à partir de 20 % des calories
+    badge=pg.locator(".tete .badge")
+    for c,n in((RICHE,1),(SUCRE,1),(PARTIE,0),(NON,0),(VIDE,0),(RIEN,0),(BUE,1)):carte(c);assert badge.count()==n,c
+    x,y,t=badge.bounding_box(),pg.locator(".cadran").bounding_box(),pg.locator(".tete").bounding_box();assert x["y"]+x["height"]<=y["y"]+1 and x["x"]+x["width"]/2>t["x"]+t["width"]/2,(x,y)
     # Sans promesse : une information, sans commentaire
     a(carte(RICHE),["Riche en protéines","9,5 g pour 100 g","67 % des calories"],["Vraiment","Ce qui va avec","portion"])
     assert pg.evaluate("document.querySelector('.prot').compareDocumentPosition([...document.querySelectorAll('h2')].find(x=>x.textContent==='Où partent les points'))")==4
@@ -40,6 +44,7 @@ with sync_playwright() as p:
     carte(SUCRE);pg.click(".prot summary");pg.wait_for_timeout(100);pg.evaluate("afficher()");a(pg.inner_text(".prot"),["ne change pas la note"])
     for w,t in((390,"100%"),(320,"100%"),(390,"200%"),(320,"200%")):
         pg.set_viewport_size({"width":w,"height":700});pg.evaluate(f"document.documentElement.style.fontSize='{t}'");pg.wait_for_timeout(100)
+        assert pg.evaluate("document.documentElement.scrollWidth<=innerWidth"),(w,t)
         assert pg.evaluate("document.querySelector('.prot').scrollWidth<=document.querySelector('.prot').clientWidth"),(w,t)
         x,y=[pg.locator(".reperes span").nth(i).bounding_box() for i in(0,1)];assert x["x"]+x["width"]<=y["x"]
         if os.environ.get("VUES"):pg.locator(".prot").screenshot(path=os.environ["VUES"]+f"/p-{w}-{t[:3]}.png")
