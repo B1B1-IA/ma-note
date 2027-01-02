@@ -292,8 +292,13 @@ function afficherCosmetique(){
       el("details",{class:"critere",...(ouv.has("sources")?{open:""}:{}),ontoggle:e=>e.target.open?ouv.add("sources"):ouv.delete("sources")},el("summary",{},"D'où viennent ces informations"),el("p",{},(p.liste_de==="toi"?"Tu as ajouté la liste d'ingrédients. ":p.liste_de==="photo"?"La liste d'ingrédients est lue par un ordinateur sur une photo d'Open Beauty Facts, une base ouverte remplie par des bénévoles. ":"La liste d'ingrédients vient d'Open Beauty Facts, une base ouverte remplie par des bénévoles. ")+"Le rôle des ingrédients vient de CosIng, la base de la Commission européenne. Le classement s'appuie sur le règlement européen des cosmétiques, les listes de perturbateurs endocriniens des autorités européennes et les avis du comité scientifique européen. Le nombre de points est un choix de l'auteur. En cas de doute, l'emballage fait foi.")),
       el("div",{class:"actions"},base("Fiche Open Beauty Facts")))].filter(Boolean));
 }
-// Badge noir et blanc : il dit ce que le produit contient, pas s'il est bon.
-const badgeProteines=p=>proteinesDe(p)?.riche?el("p",{class:"badge"},svg("svg",{width:18,height:18,viewBox:"0 0 24 24","aria-hidden":"true"},svg("path",{d:"M7 6v12M17 6v12M3.5 9v6M20.5 9v6M7 12h10"})),"Riche en protéines"):null;
+// Badge noir et jaune, comme le bouton du scanner : il dit ce que le produit contient, pas s'il est bon.
+function badgeProteines(p){
+  const x=proteinesDe(p);if(!x?.riche)return null;
+  const poids=(x,y,h)=>svg("rect",{x,y,width:3.4,height:h,rx:1.4});
+  return el("p",{class:"badge"},svg("svg",{viewBox:"0 0 24 24","aria-hidden":"true"},poids(1.6,8.5,7),poids(5.6,5.5,13),poids(15,5.5,13),poids(19,8.5,7),svg("rect",{x:9,y:10.7,width:6,height:2.6})),
+    el("span",{},el("b",{},"Riche en protéines"),el("span",{},`${nb(x.g)} g pour ${x.boisson?"100 ml":"100 g"}`)));
+}
 // Une information à côté de la note : ce que dit la règle européenne, et ce qui va avec la promesse.
 function carteProteines(p){
   const x=proteinesDe(p);if(!x)return null;

@@ -228,5 +228,6 @@ h2+.ecart{border-top:0;padding-top:4px}
 .reperes{display:flex;justify-content:space-between;font-size:.85rem;line-height:1.3;color:var(--doux);margin-bottom:8px}
 .reperes span:first-child{width:30%;text-align:right}.reperes span:last-child{width:50%}
 .controle .neutre::before{content:"•";color:var(--doux);left:8px}
-.badge{display:flex;align-items:center;gap:6px;width:fit-content;margin:10px 0 0 auto;padding:4px 12px 4px 10px;border-radius:999px;background:var(--encre);color:var(--papier);font-size:.85rem;font-weight:600;line-height:1.3}
-.badge svg{flex:none;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.badge{display:flex;align-items:center;gap:10px;width:fit-content;margin:12px 0 0 auto;padding:5px 16px 5px 5px;border-radius:999px;background:var(--encre);color:var(--papier);font-size:.95rem;line-height:1.2;box-shadow:0 4px 12px rgb(0 0 0/.2)}
+.badge svg{flex:none;width:36px;height:36px;padding:7px;border-radius:50%;background:var(--etiquette);fill:var(--encre)}
+.badge b,.badge span span{display:block}.badge span span{font-size:.82rem;color:#d6d6db}

@@ -29,6 +29,7 @@ with sync_playwright() as p:
     badge=pg.locator("#resultat .badge")
     for c,n in((RICHE,1),(SUCRE,1),(PARTIE,0),(NON,0),(VIDE,0),(RIEN,0),(POUDRE,1),(BUE,1)):carte(c);assert badge.count()==n,c
     x,y,t=badge.bounding_box(),pg.locator(".cadran").bounding_box(),pg.locator(".tete").bounding_box();assert x["y"]+x["height"]<=y["y"]+1 and x["x"]+x["width"]/2>t["x"]+t["width"]/2,(x,y)
+    assert badge.inner_text().split("\n")[-1]=="10 g pour 100 ml",badge.inner_text()
     # Sans promesse : une information, sans commentaire
     a(carte(RICHE),["Riche en protéines","9,5 g pour 100 g","67 % des calories"],["Vraiment","Ce qui va avec","portion"])
     assert pg.evaluate("document.querySelector('.prot').compareDocumentPosition([...document.querySelectorAll('h2')].find(x=>x.textContent==='Où partent les points'))")==4
